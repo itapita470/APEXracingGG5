@@ -665,6 +665,9 @@
       const GAME_SAVE_KEY = 'apex_cutter_3d_v3';
       const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v1';
       const MIGRATION_KEY = 'apex_cutter_cloud_migration_v1';
+      /* התראת מייל לבעל המשחק בכל התחברות (Web3Forms, חינמי עד 250 בחודש).
+         המפתח הוא כינוי ציבורי לכתובת המייל, לא סוד. */
+      const WEB3FORMS_ACCESS_KEY = "";
       const screen = document.getElementById('loginScreen');
       const form = document.getElementById('loginForm');
       const usernameWrap = document.getElementById('loginUsernameWrap');
@@ -850,6 +853,34 @@
         return true;
       }
 
+      function notifyOwnerByEmail(kind, user) {
+        if (!WEB3FORMS_ACCESS_KEY) return;
+        try {
+          const progress = readGameProgress();
+          const time = new Date().toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' });
+          const username = user ? (user.displayName || (user.email || '').split('@')[0]) : 'אורח';
+          const lines = [
+            'סוג: ' + kind,
+            'שם משתמש: ' + username,
+            'אימייל: ' + (user && user.email ? user.email : '—'),
+            'שעה: ' + time,
+            'שיא ניקוד: ' + (progress.bestScore ?? '—'),
+            'כסף: ' + (progress.cash ?? '—')
+          ];
+          fetch('https://api.web3forms.com/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              access_key: WEB3FORMS_ACCESS_KEY,
+              subject: '🏎️ APEX CUTTER: ' + kind + ' — ' + username,
+              from_name: 'APEX CUTTER',
+              message: lines.join('\n')
+            })
+          }).catch(() => {});
+        } catch (e) {}
+      }
+
       function setMessage(msg, ok) {
         if (!msg) { errorBox.classList.add('hidden'); errorBox.textContent = ''; return; }
         errorBox.textContent = msg;
@@ -881,6 +912,7 @@
 
       function finishGuest() {
         try { sessionStorage.setItem(GUEST_KEY, '1'); } catch (e) {}
+        notifyOwnerByEmail('כניסה כאורח', null);
         if (switchSaveToGuest()) return;
         window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true };
         updatePlayerUI();
@@ -1012,9 +1044,11 @@
           if (mode === 'register') {
             const cred = await auth.createUserWithEmailAndPassword(email, password);
             try { await cred.user.updateProfile({ displayName: username }); } catch (e) {}
+            notifyOwnerByEmail('הרשמה חדשה', cred.user);
             finishUser(cred.user);
           } else {
             const cred = await auth.signInWithEmailAndPassword(email, password);
+            notifyOwnerByEmail('התחברות', cred.user);
             finishUser(cred.user);
           }
         } catch (err) {
@@ -3371,18 +3405,16 @@
             state.isBoosting = false;
             if (state.input.brake) {
               p.speed = Math.max(0, p.speed - (isRealistic ? 16 : 11) * dt);
-            } else if (isRealistic && p.speed < 2) {
-              p.speed = 0;
-            } else if (p.speed > baseCruiseSpeed) {
-              p.speed -= (10 + (p.speed - baseCruiseSpeed) * 0.2) * dt;
             } else {
-              p.speed += (baseCruiseSpeed - p.speed) * Math.min(1, 1.15 * dt);
+              // עזיבת גז: האטה הדרגתית עד עצירה מלאה (לא מהר ולא לאט)
+              p.speed = Math.max(0, p.speed - (6 + p.speed * 0.12) * dt);
+              if (p.speed < 0.3) p.speed = 0;
             }
             p.pitchAngle += ((state.input.brake ? -0.022 : 0) - p.pitchAngle) * Math.min(1, 7 * dt);
           }
 
           const hasAnyDrivingInput = state.input.left || state.input.right || state.input.boost || state.input.brake;
-          if (hasAnyDrivingInput || (isRealistic && p.speed < 1)) {
+          if (hasAnyDrivingInput || p.speed < 1) {
             state.drivingIdleTimer = 0;
           } else if (afkModal && afkModal.classList.contains('hidden')) {
             state.drivingIdleTimer += dt;
