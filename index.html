@@ -663,8 +663,8 @@
       };
       const GUEST_KEY = 'apex_cutter_guest_v1';
       const GAME_SAVE_KEY = 'apex_cutter_3d_v3';
-      const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v2';
-      const MIGRATION_KEY = 'apex_cutter_cloud_migration_v2';
+      const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v3';
+      const MIGRATION_KEY = 'apex_cutter_cloud_migration_v3';
       /* התראת מייל לבעל המשחק בכל התחברות (Web3Forms, חינמי עד 250 בחודש).
          המפתח הוא כינוי ציבורי לכתובת המייל, לא סוד. */
       const WEB3FORMS_ACCESS_KEY = "23aba086-efd6-4d3f-af54-0daf97a76120";
@@ -737,7 +737,7 @@
       /* פרופיל שחקן ב-Firestore — כדי שבעל המשחק יראה שם משתמש והתקדמות בקונסולה */
       function readGameProgress() {
         try {
-          const raw = localStorage.getItem('apex_cutter_3d_v3');
+          const raw = localStorage.getItem('apex_cutter_save3_' + currentSaveOwner());
           if (!raw) return {};
           const save = JSON.parse(raw);
           const out = {};
@@ -763,10 +763,10 @@
             ...readGameProgress()
           };
           try {
-            const rawSave = localStorage.getItem(GAME_SAVE_KEY);
+            const rawSave = localStorage.getItem('apex_cutter_save3_' + user.uid);
             if (rawSave && currentSaveOwner() === user.uid && !window.__apexSaveSwapping) {
               data.save = JSON.parse(rawSave);
-              data.save._saveOwnerV2 = user.uid;
+              data.save._saveOwnerV3 = user.uid;
               data.saveUpdatedAt = firebase.firestore.FieldValue.serverTimestamp();
             }
           } catch (e) {}
@@ -796,21 +796,12 @@
       function currentSaveOwner() {
         try { return localStorage.getItem(SAVE_OWNER_KEY) || 'guest'; } catch (e) { return 'guest'; }
       }
-      function stashCurrentSave() {
+      function saveKeyFor(owner) { return 'apex_cutter_save3_' + owner; }
+      function applySaveFor(owner, raw) {
         try {
-          const raw = localStorage.getItem(GAME_SAVE_KEY);
-          if (raw) localStorage.setItem('apex_cutter_save2_' + currentSaveOwner(), raw);
-        } catch (e) {}
-      }
-      function applySave(raw) {
-        try {
-          if (raw) {
-            localStorage.setItem(GAME_SAVE_KEY, raw);
-            window.name = GAME_SAVE_KEY + ':' + raw;
-          } else {
-            localStorage.removeItem(GAME_SAVE_KEY);
-            window.name = '';
-          }
+          if (raw) localStorage.setItem(saveKeyFor(owner), raw);
+          else localStorage.removeItem(saveKeyFor(owner));
+          window.name = '';
         } catch (e) {}
       }
       function reloadGame() { window.__apexSaveSwapping = true; try { location.reload(); } catch (e) {} }
@@ -818,16 +809,13 @@
       async function switchSaveToUser(user) {
         if (currentSaveOwner() === user.uid) return false;
         const previousOwner = currentSaveOwner();
-        stashCurrentSave();
         let raw = null;
-        if (db) {
+        try { raw = localStorage.getItem(saveKeyFor(user.uid)); } catch (e) {}
+        if (!raw && db) {
           try {
             const snap = await db.collection('players').doc(user.uid).get();
-            if (snap.exists && snap.data().save && snap.data().save._saveOwnerV2 === user.uid) raw = JSON.stringify(snap.data().save);
+            if (snap.exists && snap.data().save && snap.data().save._saveOwnerV3 === user.uid) raw = JSON.stringify(snap.data().save);
           } catch (e) {}
-        }
-        if (!raw) {
-          try { raw = localStorage.getItem('apex_cutter_save2_' + user.uid); } catch (e) {}
         }
         if (!raw && previousOwner === 'guest') {
           /* מעבר חד-פעמי: החשבון הראשון יורש את התקדמות האורח שהייתה במכשיר */
@@ -835,12 +823,12 @@
           try { migrated = localStorage.getItem(MIGRATION_KEY) === '1'; } catch (e) {}
           if (!migrated) {
             try {
-              raw = localStorage.getItem('apex_cutter_save2_guest') || localStorage.getItem(GAME_SAVE_KEY);
+              raw = localStorage.getItem(saveKeyFor('guest')) || localStorage.getItem(GAME_SAVE_KEY);
               localStorage.setItem(MIGRATION_KEY, '1');
             } catch (e) {}
           }
         }
-        applySave(raw);
+        if (raw) applySaveFor(user.uid, raw);
         try { localStorage.setItem(SAVE_OWNER_KEY, user.uid); } catch (e) {}
         reloadGame();
         return true;
@@ -848,10 +836,12 @@
 
       function switchSaveToGuest() {
         if (currentSaveOwner() === 'guest') return false;
-        stashCurrentSave();
-        let raw = null;
-        try { raw = localStorage.getItem('apex_cutter_save2_guest') || localStorage.getItem(GAME_SAVE_KEY); } catch (e) {}
-        applySave(raw);
+        try {
+          if (!localStorage.getItem(saveKeyFor('guest'))) {
+            const legacy = localStorage.getItem(GAME_SAVE_KEY);
+            if (legacy) localStorage.setItem(saveKeyFor('guest'), legacy);
+          }
+        } catch (e) {}
         try { localStorage.setItem(SAVE_OWNER_KEY, 'guest'); } catch (e) {}
         reloadGame();
         return true;
@@ -1549,7 +1539,8 @@
         { tier: 30, title: 'אלוף העונה // קרבון שחור-ליים', desc: 'עיצוב קרבון אפל נדיר עם פס ניאון ליים', type: 'SKIN', skinId: 'CARBON_LIME', hood: '#18181b', trim: '#a3e635' }
       ];
 
-      const STORAGE_KEY = 'apex_cutter_3d_v3';
+      const SAVE_OWNER = (() => { try { return localStorage.getItem('apex_cutter_save_owner_v3') || 'guest'; } catch (e) { return 'guest'; } })();
+      const STORAGE_KEY = 'apex_cutter_save3_' + SAVE_OWNER;
       const MAX_HEARTS = 3;
       const HEART_REFILL_MS = 24 * 60 * 60 * 1000;
       const DEFAULT_SAVE_DATA = {
@@ -1575,6 +1566,12 @@
           if (raw) parsed = JSON.parse(raw);
         } catch (e) {}
 
+        if (!parsed && SAVE_OWNER === 'guest') {
+          try {
+            const legacy = localStorage.getItem('apex_cutter_3d_v3');
+            if (legacy) parsed = JSON.parse(legacy);
+          } catch (e) {}
+        }
         if (!parsed) {
           try {
             if (window.name && window.name.startsWith(STORAGE_KEY + ':')) {
