@@ -662,6 +662,9 @@
         appId: "1:948940491055:web:9fe0ae7d8d61914ed039da"
       };
       const GUEST_KEY = 'apex_cutter_guest_v1';
+      const GAME_SAVE_KEY = 'apex_cutter_3d_v3';
+      const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v1';
+      const MIGRATION_KEY = 'apex_cutter_cloud_migration_v1';
       const screen = document.getElementById('loginScreen');
       const form = document.getElementById('loginForm');
       const usernameWrap = document.getElementById('loginUsernameWrap');
@@ -693,11 +696,14 @@
           auth = firebase.auth();
           try { db = firebase.firestore(); } catch (e) { db = null; }
           auth.languageCode = 'he';
-          auth.onAuthStateChanged(user => {
+          auth.onAuthStateChanged(async user => {
             currentUser = user;
             authStateResolve(user);
-            if (user) { setPlayer(user); startProfileSync(user); }
-            else clearInterval(profileTimer);
+            if (user) {
+              setPlayer(user);
+              const switched = await switchSaveToUser(user);
+              if (!switched) startProfileSync(user);
+            } else clearInterval(profileTimer);
           });
         } catch (e) { authStateResolve(null); }
       } else {
@@ -753,6 +759,10 @@
             lastSeenAt: firebase.firestore.FieldValue.serverTimestamp(),
             ...readGameProgress()
           };
+          try {
+            const rawSave = localStorage.getItem(GAME_SAVE_KEY);
+            if (rawSave) { data.save = JSON.parse(rawSave); data.saveUpdatedAt = firebase.firestore.FieldValue.serverTimestamp(); }
+          } catch (e) {}
           if (isNewLogin) {
             data.lastLoginAt = firebase.firestore.FieldValue.serverTimestamp();
             data.logins = firebase.firestore.FieldValue.increment(1);
@@ -765,10 +775,79 @@
         } catch (e) { /* פרופיל הוא תוספת — לא חוסם את המשחק */ }
       }
 
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && currentUser) syncPlayerProfile(currentUser, false);
+      });
+
       function startProfileSync(user) {
         syncPlayerProfile(user, true);
         clearInterval(profileTimer);
         profileTimer = setInterval(() => { if (currentUser) syncPlayerProfile(currentUser, false); }, 60000);
+      }
+
+      /* שמירה נפרדת לכל משתמש: המשחק שומר מקומית, אנחנו מחליפים את השמירה לפי מי שמחובר */
+      function currentSaveOwner() {
+        try { return localStorage.getItem(SAVE_OWNER_KEY) || 'guest'; } catch (e) { return 'guest'; }
+      }
+      function stashCurrentSave() {
+        try {
+          const raw = localStorage.getItem(GAME_SAVE_KEY);
+          if (raw) localStorage.setItem('apex_cutter_save_' + currentSaveOwner(), raw);
+        } catch (e) {}
+      }
+      function applySave(raw) {
+        try {
+          if (raw) {
+            localStorage.setItem(GAME_SAVE_KEY, raw);
+            window.name = GAME_SAVE_KEY + ':' + raw;
+          } else {
+            localStorage.removeItem(GAME_SAVE_KEY);
+            window.name = '';
+          }
+        } catch (e) {}
+      }
+      function reloadGame() { try { location.reload(); } catch (e) {} }
+
+      async function switchSaveToUser(user) {
+        if (currentSaveOwner() === user.uid) return false;
+        const previousOwner = currentSaveOwner();
+        stashCurrentSave();
+        let raw = null;
+        if (db) {
+          try {
+            const snap = await db.collection('players').doc(user.uid).get();
+            if (snap.exists && snap.data().save) raw = JSON.stringify(snap.data().save);
+          } catch (e) {}
+        }
+        if (!raw) {
+          try { raw = localStorage.getItem('apex_cutter_save_' + user.uid); } catch (e) {}
+        }
+        if (!raw && previousOwner === 'guest') {
+          /* מעבר חד-פעמי: החשבון הראשון יורש את התקדמות האורח שהייתה במכשיר */
+          let migrated = false;
+          try { migrated = localStorage.getItem(MIGRATION_KEY) === '1'; } catch (e) {}
+          if (!migrated) {
+            try {
+              raw = localStorage.getItem('apex_cutter_save_guest');
+              localStorage.setItem(MIGRATION_KEY, '1');
+            } catch (e) {}
+          }
+        }
+        applySave(raw);
+        try { localStorage.setItem(SAVE_OWNER_KEY, user.uid); } catch (e) {}
+        reloadGame();
+        return true;
+      }
+
+      function switchSaveToGuest() {
+        if (currentSaveOwner() === 'guest') return false;
+        stashCurrentSave();
+        let raw = null;
+        try { raw = localStorage.getItem('apex_cutter_save_guest'); } catch (e) {}
+        applySave(raw);
+        try { localStorage.setItem(SAVE_OWNER_KEY, 'guest'); } catch (e) {}
+        reloadGame();
+        return true;
       }
 
       function setMessage(msg, ok) {
@@ -802,14 +881,16 @@
 
       function finishGuest() {
         try { sessionStorage.setItem(GUEST_KEY, '1'); } catch (e) {}
+        if (switchSaveToGuest()) return;
         window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true };
         updatePlayerUI();
         window.dispatchEvent(new CustomEvent('apex:login', { detail: window.APEX_PLAYER }));
         hideScreen();
       }
 
-      function finishUser(user) {
+      async function finishUser(user) {
         setPlayer(user);
+        if (await switchSaveToUser(user)) return;
         syncPlayerProfile(user, false);
         window.dispatchEvent(new CustomEvent('apex:login', { detail: window.APEX_PLAYER }));
         hideScreen();
@@ -818,7 +899,12 @@
       async function showIfNeeded() {
         let guest = false;
         try { guest = sessionStorage.getItem(GUEST_KEY) === '1'; } catch (e) {}
-        if (guest) { window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true }; updatePlayerUI(); return; }
+        if (guest) {
+          window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true };
+          updatePlayerUI();
+          switchSaveToGuest();
+          return;
+        }
         if (auth) {
           const user = await Promise.race([
             authStateReady,
@@ -838,11 +924,13 @@
       window.__apexShowLoginIfNeeded = showIfNeeded;
       async function logout() {
         try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
+        if (currentUser) { try { await syncPlayerProfile(currentUser, false); } catch (e) {} }
         if (auth && currentUser) { try { await auth.signOut(); } catch (e) {} }
         currentUser = null;
         window.APEX_PLAYER = null;
         updatePlayerUI();
         passwordInput.value = '';
+        if (switchSaveToGuest()) return;
         shown = true;
         clearTimeout(hideTimer);
         screen.style.opacity = '';
