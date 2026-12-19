@@ -646,6 +646,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
   <script>
     /* מסך התחברות עם חשבונות אמיתיים (Firebase Auth) — רץ בנפרד ולא משנה את לוגיקת המשחק */
     (() => {
@@ -680,6 +681,7 @@
       let mode = 'login';
       let shown = false;
       let auth = null;
+      let db = null;
       let currentUser = null;
       let authStateResolve;
       const authStateReady = new Promise(res => { authStateResolve = res; });
@@ -689,11 +691,13 @@
         try {
           firebase.initializeApp(FIREBASE_CONFIG);
           auth = firebase.auth();
+          try { db = firebase.firestore(); } catch (e) { db = null; }
           auth.languageCode = 'he';
           auth.onAuthStateChanged(user => {
             currentUser = user;
             authStateResolve(user);
-            if (user) setPlayer(user);
+            if (user) { setPlayer(user); startProfileSync(user); }
+            else clearInterval(profileTimer);
           });
         } catch (e) { authStateResolve(null); }
       } else {
@@ -719,6 +723,52 @@
           guest: false
         };
         updatePlayerUI();
+      }
+
+      /* פרופיל שחקן ב-Firestore — כדי שבעל המשחק יראה שם משתמש והתקדמות בקונסולה */
+      function readGameProgress() {
+        try {
+          const raw = localStorage.getItem('apex_cutter_3d_v3');
+          if (!raw) return {};
+          const save = JSON.parse(raw);
+          const out = {};
+          if (typeof save.bestScore === 'number') out.bestScore = save.bestScore;
+          if (typeof save.bestDistance === 'number') out.bestDistance = save.bestDistance;
+          if (typeof save.cash === 'number') out.cash = save.cash;
+          if (typeof save.bpXp === 'number') out.bpXp = save.bpXp;
+          if (save.equippedCar) out.equippedCar = String(save.equippedCar);
+          if (Array.isArray(save.ownedCars)) out.ownedCarsCount = save.ownedCars.length;
+          return out;
+        } catch (e) { return {}; }
+      }
+
+      let profileTimer = null;
+      async function syncPlayerProfile(user, isNewLogin) {
+        if (!db || !user) return;
+        try {
+          const ref = db.collection('players').doc(user.uid);
+          const data = {
+            username: user.displayName || (user.email || '').split('@')[0] || 'שחקן',
+            email: user.email || '',
+            lastSeenAt: firebase.firestore.FieldValue.serverTimestamp(),
+            ...readGameProgress()
+          };
+          if (isNewLogin) {
+            data.lastLoginAt = firebase.firestore.FieldValue.serverTimestamp();
+            data.logins = firebase.firestore.FieldValue.increment(1);
+          }
+          await ref.set(data, { merge: true });
+          const snap = await ref.get();
+          if (snap.exists && !snap.data().createdAt) {
+            await ref.set({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+          }
+        } catch (e) { /* פרופיל הוא תוספת — לא חוסם את המשחק */ }
+      }
+
+      function startProfileSync(user) {
+        syncPlayerProfile(user, true);
+        clearInterval(profileTimer);
+        profileTimer = setInterval(() => { if (currentUser) syncPlayerProfile(currentUser, false); }, 60000);
       }
 
       function setMessage(msg, ok) {
@@ -760,6 +810,7 @@
 
       function finishUser(user) {
         setPlayer(user);
+        syncPlayerProfile(user, false);
         window.dispatchEvent(new CustomEvent('apex:login', { detail: window.APEX_PLAYER }));
         hideScreen();
       }
