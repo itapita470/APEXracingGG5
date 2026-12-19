@@ -394,6 +394,10 @@
           <span>PASS</span>
           <span id="menuBpBadge" class="bg-zinc-950 text-[#e6ff00] px-1.5">T1</span>
         </button>
+        <span id="playerNameChip" class="hidden font-mono-tech text-xs font-black px-2.5 py-1.5 bg-[#00d2ff]/15 border border-[#00d2ff]/50 text-[#00d2ff] items-center gap-1 max-w-[130px]">
+          <span>👤</span><span id="playerNameText" class="truncate"></span>
+        </span>
+        <button id="btnLogout" class="hidden btn-race font-mono-tech text-xs font-black px-2.5 py-1.5 bg-rose-500/15 border border-rose-500/50 text-rose-400">התנתק</button>
       </div>
     </div>
 
@@ -668,6 +672,9 @@
       const rememberInput = document.getElementById('loginRemember');
       const errorBox = document.getElementById('loginError');
       const submitBtn = document.getElementById('loginSubmit');
+      const playerNameChip = document.getElementById('playerNameChip');
+      const playerNameText = document.getElementById('playerNameText');
+      const btnLogout = document.getElementById('btnLogout');
       const tabLogin = document.getElementById('loginTabLogin');
       const tabRegister = document.getElementById('loginTabRegister');
       let mode = 'login';
@@ -693,6 +700,17 @@
         authStateResolve(null);
       }
 
+      function updatePlayerUI() {
+        const player = window.APEX_PLAYER;
+        const show = !!(player && player.username);
+        if (playerNameChip) {
+          playerNameChip.classList.toggle('hidden', !show);
+          playerNameChip.classList.toggle('flex', show);
+        }
+        if (playerNameText && show) playerNameText.textContent = player.username;
+        if (btnLogout) btnLogout.classList.toggle('hidden', !show);
+      }
+
       function setPlayer(user) {
         window.APEX_PLAYER = {
           username: user.displayName || (user.email || '').split('@')[0] || 'שחקן',
@@ -700,6 +718,7 @@
           uid: user.uid,
           guest: false
         };
+        updatePlayerUI();
       }
 
       function setMessage(msg, ok) {
@@ -724,14 +743,17 @@
         setError('');
       }
 
+      let hideTimer = null;
       function hideScreen() {
         screen.style.opacity = '0';
-        setTimeout(() => { screen.classList.add('hidden'); screen.style.opacity = ''; }, 350);
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => { screen.classList.add('hidden'); screen.style.opacity = ''; }, 350);
       }
 
       function finishGuest() {
         try { sessionStorage.setItem(GUEST_KEY, '1'); } catch (e) {}
         window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true };
+        updatePlayerUI();
         window.dispatchEvent(new CustomEvent('apex:login', { detail: window.APEX_PLAYER }));
         hideScreen();
       }
@@ -745,7 +767,7 @@
       async function showIfNeeded() {
         let guest = false;
         try { guest = sessionStorage.getItem(GUEST_KEY) === '1'; } catch (e) {}
-        if (guest) { window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true }; return; }
+        if (guest) { window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true }; updatePlayerUI(); return; }
         if (auth) {
           const user = await Promise.race([
             authStateReady,
@@ -755,17 +777,30 @@
         }
         if (shown) return;
         shown = true;
+        clearTimeout(hideTimer);
+        screen.style.opacity = '';
         setMode('login');
         screen.classList.remove('hidden');
         if (!configured) setError('החשבונות עדיין לא חוברו לשרת. אפשר להמשיך כאורח בינתיים.');
         setTimeout(() => emailInput.focus(), 60);
       }
       window.__apexShowLoginIfNeeded = showIfNeeded;
-      window.APEX_LOGOUT = async () => {
+      async function logout() {
         try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
-        if (auth) await auth.signOut();
-        location.reload();
-      };
+        if (auth && currentUser) { try { await auth.signOut(); } catch (e) {} }
+        currentUser = null;
+        window.APEX_PLAYER = null;
+        updatePlayerUI();
+        passwordInput.value = '';
+        shown = true;
+        clearTimeout(hideTimer);
+        screen.style.opacity = '';
+        setMode('login');
+        screen.classList.remove('hidden');
+        setTimeout(() => emailInput.focus(), 60);
+      }
+      window.APEX_LOGOUT = logout;
+      if (btnLogout) btnLogout.addEventListener('click', logout);
 
       /* גיבוי: אם מסך הטעינה כבר נסגר לפני שהפונקציה נקראה */
       const watcher = setInterval(() => {
