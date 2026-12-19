@@ -130,7 +130,7 @@
   </div>
 
 
-  <!-- מסך התחברות בכניסה (פרופיל מקומי במכשיר) -->
+  <!-- מסך התחברות בכניסה (חשבונות Firebase — עובדים בכל מכשיר) -->
   <div id="loginScreen" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-[#090b0f]/95 p-4 transition-opacity duration-500" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <div class="carbon-panel cut-corner w-full max-w-md p-6 sm:p-8">
       <div class="text-center mb-5">
@@ -145,13 +145,19 @@
       </div>
 
       <form id="loginForm" novalidate>
-        <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginUsername">שם משתמש</label>
-        <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="16" placeholder="לדוגמה: ItaiRacer"
-          class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 mb-4 placeholder:text-zinc-600" />
+        <div id="loginUsernameWrap">
+          <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginUsername">שם משתמש</label>
+          <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="16" placeholder="לדוגמה: ItaiRacer"
+            class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 mb-4 placeholder:text-zinc-600" />
+        </div>
+
+        <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginEmail">אימייל</label>
+        <input id="loginEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" dir="ltr"
+          class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 mb-4 placeholder:text-zinc-600 text-left" />
 
         <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginPassword">סיסמה</label>
         <div class="relative mb-4">
-          <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="לפחות 4 תווים"
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="לפחות 6 תווים"
             class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 pl-16 placeholder:text-zinc-600" />
           <button type="button" id="loginTogglePassword" class="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-black text-[#00d2ff] px-2 py-1">הצג</button>
         </div>
@@ -167,7 +173,7 @@
             <input id="loginRemember" type="checkbox" checked class="w-4 h-4 accent-[#e6ff00]" />
             זכור אותי במכשיר הזה
           </label>
-          <button type="button" id="loginReset" class="text-xs font-bold text-zinc-500 hover:text-rose-400">שכחתי / איפוס פרופיל</button>
+          <button type="button" id="loginReset" class="text-xs font-bold text-zinc-500 hover:text-rose-400">שכחתי סיסמה</button>
         </div>
 
         <p id="loginError" class="hidden text-sm font-bold text-rose-400 bg-rose-500/10 border border-rose-500/40 px-3 py-2 mb-4" aria-live="polite"></p>
@@ -176,7 +182,7 @@
         <button type="button" id="loginGuest" class="btn-race cut-corner-sm w-full py-3 mt-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-bold border border-zinc-700">המשך כאורח</button>
       </form>
 
-      <p class="text-center text-[11px] leading-relaxed text-zinc-500 font-bold mt-5">הפרופיל נשמר במכשיר הזה בלבד ולא נשלח לשרת.<br/>הסיסמה נשמרת כגיבוב (hash), לא כטקסט גלוי.</p>
+      <p class="text-center text-[11px] leading-relaxed text-zinc-500 font-bold mt-5">החשבון נשמר בשרתי Firebase (Google) ועובד בכל מכשיר.<br/>הסיסמה מוצפנת אצלם — גם בעל המשחק לא רואה אותה.</p>
     </div>
   </div>
 
@@ -634,14 +640,28 @@
   </div>
 
 
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
   <script>
-    /* מסך התחברות מקומי — רץ בנפרד ולא משנה את לוגיקת המשחק */
+    /* מסך התחברות עם חשבונות אמיתיים (Firebase Auth) — רץ בנפרד ולא משנה את לוגיקת המשחק */
     (() => {
-      const ACCOUNT_KEY = 'apex_cutter_account_v1';
-      const SESSION_KEY = 'apex_cutter_session_v1';
+      /* ===== הגדרות Firebase של הפרויקט =====
+         להדביק כאן את ה-firebaseConfig מהקונסולה של Firebase.
+         אלה לא סודות — הם מזהים את הפרויקט בלבד. */
+      const FIREBASE_CONFIG = {
+        apiKey: "",
+        authDomain: "",
+        projectId: "",
+        storageBucket: "",
+        messagingSenderId: "",
+        appId: ""
+      };
+      const GUEST_KEY = 'apex_cutter_guest_v1';
       const screen = document.getElementById('loginScreen');
       const form = document.getElementById('loginForm');
+      const usernameWrap = document.getElementById('loginUsernameWrap');
       const usernameInput = document.getElementById('loginUsername');
+      const emailInput = document.getElementById('loginEmail');
       const passwordInput = document.getElementById('loginPassword');
       const confirmWrap = document.getElementById('loginConfirmWrap');
       const confirmInput = document.getElementById('loginConfirmPassword');
@@ -652,18 +672,44 @@
       const tabRegister = document.getElementById('loginTabRegister');
       let mode = 'login';
       let shown = false;
+      let auth = null;
+      let currentUser = null;
+      let authStateResolve;
+      const authStateReady = new Promise(res => { authStateResolve = res; });
 
-      function readJSON(storage, key) {
-        try { const raw = storage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+      const configured = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+      if (configured && window.firebase) {
+        try {
+          firebase.initializeApp(FIREBASE_CONFIG);
+          auth = firebase.auth();
+          auth.languageCode = 'he';
+          auth.onAuthStateChanged(user => {
+            currentUser = user;
+            authStateResolve(user);
+            if (user) setPlayer(user);
+          });
+        } catch (e) { authStateResolve(null); }
+      } else {
+        authStateResolve(null);
       }
-      function getAccount() { return readJSON(localStorage, ACCOUNT_KEY); }
-      function getSession() { return readJSON(localStorage, SESSION_KEY) || readJSON(sessionStorage, SESSION_KEY); }
 
-      function setError(msg) {
+      function setPlayer(user) {
+        window.APEX_PLAYER = {
+          username: user.displayName || (user.email || '').split('@')[0] || 'שחקן',
+          email: user.email || '',
+          uid: user.uid,
+          guest: false
+        };
+      }
+
+      function setMessage(msg, ok) {
         if (!msg) { errorBox.classList.add('hidden'); errorBox.textContent = ''; return; }
         errorBox.textContent = msg;
-        errorBox.classList.remove('hidden');
+        errorBox.className = 'text-sm font-bold px-3 py-2 mb-4 border ' + (ok
+          ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/40'
+          : 'text-rose-400 bg-rose-500/10 border-rose-500/40');
       }
+      const setError = msg => setMessage(msg, false);
 
       function setMode(next) {
         mode = next;
@@ -671,36 +717,55 @@
         const idle = 'btn-race cut-corner-sm py-2.5 font-black text-sm border-2 border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-600';
         tabLogin.className = mode === 'login' ? active : idle;
         tabRegister.className = mode === 'register' ? active : idle;
+        usernameWrap.classList.toggle('hidden', mode !== 'register');
         confirmWrap.classList.toggle('hidden', mode !== 'register');
         passwordInput.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
         submitBtn.textContent = mode === 'register' ? 'יצירת חשבון וכניסה 🏁' : 'כניסה למשחק 🏁';
         setError('');
       }
 
-      function finish(username, guest, remember) {
-        const session = { username, guest: !!guest, loginAt: Date.now() };
-        try {
-          (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(session));
-          if (remember) sessionStorage.removeItem(SESSION_KEY); else localStorage.removeItem(SESSION_KEY);
-        } catch (e) {}
-        window.APEX_PLAYER = session;
-        window.dispatchEvent(new CustomEvent('apex:login', { detail: session }));
+      function hideScreen() {
         screen.style.opacity = '0';
         setTimeout(() => { screen.classList.add('hidden'); screen.style.opacity = ''; }, 350);
       }
 
-      function showIfNeeded() {
-        const session = getSession();
-        if (session && session.username) { window.APEX_PLAYER = session; return; }
+      function finishGuest() {
+        try { sessionStorage.setItem(GUEST_KEY, '1'); } catch (e) {}
+        window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true };
+        window.dispatchEvent(new CustomEvent('apex:login', { detail: window.APEX_PLAYER }));
+        hideScreen();
+      }
+
+      function finishUser(user) {
+        setPlayer(user);
+        window.dispatchEvent(new CustomEvent('apex:login', { detail: window.APEX_PLAYER }));
+        hideScreen();
+      }
+
+      async function showIfNeeded() {
+        let guest = false;
+        try { guest = sessionStorage.getItem(GUEST_KEY) === '1'; } catch (e) {}
+        if (guest) { window.APEX_PLAYER = { username: 'אורח', email: '', uid: null, guest: true }; return; }
+        if (auth) {
+          const user = await Promise.race([
+            authStateReady,
+            new Promise(res => setTimeout(() => res(currentUser), 3000))
+          ]);
+          if (user) { setPlayer(user); return; }
+        }
         if (shown) return;
         shown = true;
-        const account = getAccount();
-        if (account && account.username) usernameInput.value = account.username;
-        setMode(account ? 'login' : 'register');
+        setMode('login');
         screen.classList.remove('hidden');
-        setTimeout(() => (usernameInput.value ? passwordInput : usernameInput).focus(), 60);
+        if (!configured) setError('החשבונות עדיין לא חוברו לשרת. אפשר להמשיך כאורח בינתיים.');
+        setTimeout(() => emailInput.focus(), 60);
       }
       window.__apexShowLoginIfNeeded = showIfNeeded;
+      window.APEX_LOGOUT = async () => {
+        try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
+        if (auth) await auth.signOut();
+        location.reload();
+      };
 
       /* גיבוי: אם מסך הטעינה כבר נסגר לפני שהפונקציה נקראה */
       const watcher = setInterval(() => {
@@ -709,26 +774,21 @@
       }, 400);
       setTimeout(() => clearInterval(watcher), 15000);
 
-      async function hashPassword(password, salt) {
-        const text = salt + ':' + password;
-        if (window.crypto && crypto.subtle && window.isSecureContext) {
-          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        }
-        let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-        for (let i = 0; i < text.length; i++) {
-          const ch = text.charCodeAt(i);
-          h1 = Math.imul(h1 ^ ch, 2654435761);
-          h2 = Math.imul(h2 ^ ch, 1597334677);
-        }
-        return (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
-      }
-
-      function makeSalt() {
-        const arr = new Uint8Array(16);
-        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
-        else for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
-        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+      function hebrewAuthError(err) {
+        const code = (err && err.code) || '';
+        const map = {
+          'auth/email-already-in-use': 'כבר יש חשבון עם האימייל הזה. עבור להתחברות.',
+          'auth/invalid-email': 'כתובת האימייל לא תקינה.',
+          'auth/weak-password': 'הסיסמה חלשה מדי — צריך לפחות 6 תווים.',
+          'auth/user-not-found': 'לא נמצא חשבון עם האימייל הזה. אפשר להירשם.',
+          'auth/wrong-password': 'הסיסמה לא נכונה. נסה שוב.',
+          'auth/invalid-credential': 'האימייל או הסיסמה לא נכונים.',
+          'auth/too-many-requests': 'יותר מדי ניסיונות. חכה קצת ונסה שוב.',
+          'auth/network-request-failed': 'אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.',
+          'auth/operation-not-allowed': 'ההתחברות עם אימייל עדיין לא הופעלה ב-Firebase.',
+          'auth/unauthorized-domain': 'הדומיין הזה עדיין לא אושר ב-Firebase.'
+        };
+        return map[code] || 'משהו השתבש. נסה שוב בעוד רגע.';
       }
 
       tabLogin.addEventListener('click', () => setMode('login'));
@@ -739,20 +799,18 @@
         e.currentTarget.textContent = show ? 'הסתר' : 'הצג';
         passwordInput.focus();
       });
-      document.getElementById('loginGuest').addEventListener('click', () => finish('אורח', true, false));
-      document.getElementById('loginReset').addEventListener('click', () => {
-        if (!getAccount()) { setError('אין פרופיל שמור במכשיר הזה. אפשר להירשם עכשיו.'); setMode('register'); return; }
-        if (!confirm('לאפס את הפרופיל המקומי? שם המשתמש והסיסמה יימחקו מהמכשיר הזה.')) return;
+      document.getElementById('loginGuest').addEventListener('click', finishGuest);
+      document.getElementById('loginReset').addEventListener('click', async () => {
+        const email = emailInput.value.trim();
+        if (!email) { setError('הקלד קודם את האימייל שלך, ואז לחץ "שכחתי סיסמה".'); emailInput.focus(); return; }
+        if (!auth) { setError('החשבונות עדיין לא חוברו לשרת.'); return; }
         try {
-          localStorage.removeItem(ACCOUNT_KEY);
-          localStorage.removeItem(SESSION_KEY);
-          sessionStorage.removeItem(SESSION_KEY);
-        } catch (e) {}
-        usernameInput.value = ''; passwordInput.value = ''; confirmInput.value = '';
-        setMode('register');
-        setError('הפרופיל אופס. אפשר ליצור חשבון חדש.');
+          await auth.sendPasswordResetEmail(email);
+          setMessage('שלחנו קישור לאיפוס סיסמה לאימייל שלך 📧', true);
+        } catch (err) { setError(hebrewAuthError(err)); }
       });
-      [usernameInput, passwordInput, confirmInput].forEach(el => el.addEventListener('input', () => setError('')));
+      [usernameInput, emailInput, passwordInput, confirmInput].forEach(el =>
+        el.addEventListener('input', () => setError('')));
 
       /* שהקלדה במסך ההתחברות לא תפעיל מקשי משחק (P / R / C / רווח) */
       ['keydown', 'keyup'].forEach(type => {
@@ -762,34 +820,34 @@
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const username = usernameInput.value.trim();
+        const email = emailInput.value.trim();
         const password = passwordInput.value;
-        if (username.length < 3) { setError('שם המשתמש צריך להכיל לפחות 3 תווים.'); usernameInput.focus(); return; }
-        if (password.length < 4) { setError('הסיסמה צריכה להכיל לפחות 4 תווים.'); passwordInput.focus(); return; }
+        if (mode === 'register' && username.length < 3) { setError('שם המשתמש צריך להכיל לפחות 3 תווים.'); usernameInput.focus(); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('הקלד כתובת אימייל תקינה.'); emailInput.focus(); return; }
+        if (password.length < 6) { setError('הסיסמה צריכה להכיל לפחות 6 תווים.'); passwordInput.focus(); return; }
+        if (mode === 'register' && password !== confirmInput.value) { setError('הסיסמאות לא תואמות. נסה שוב.'); confirmInput.focus(); return; }
+        if (!auth) { setError('החשבונות עדיין לא חוברו לשרת. אפשר להמשיך כאורח בינתיים.'); return; }
 
         submitBtn.disabled = true;
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = 'רגע אחד…';
         try {
-          const account = getAccount();
+          await auth.setPersistence(rememberInput.checked
+            ? firebase.auth.Auth.Persistence.LOCAL
+            : firebase.auth.Auth.Persistence.SESSION);
           if (mode === 'register') {
-            if (password !== confirmInput.value) { setError('הסיסמאות לא תואמות. נסה שוב.'); confirmInput.focus(); return; }
-            if (account && account.username.toLowerCase() === username.toLowerCase()) {
-              setError('כבר יש פרופיל עם שם המשתמש הזה במכשיר. עבור להתחברות.');
-              setMode('login'); return;
-            }
-            const salt = makeSalt();
-            const passwordHash = await hashPassword(password, salt);
-            localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ username, salt, passwordHash, createdAt: Date.now() }));
-            finish(username, false, rememberInput.checked);
+            const cred = await auth.createUserWithEmailAndPassword(email, password);
+            try { await cred.user.updateProfile({ displayName: username }); } catch (e) {}
+            finishUser(cred.user);
           } else {
-            if (!account) { setError('אין עדיין פרופיל במכשיר הזה. עבור להרשמה כדי ליצור אחד.'); setMode('register'); return; }
-            if (account.username.toLowerCase() !== username.toLowerCase()) { setError('שם המשתמש לא נמצא במכשיר הזה.'); usernameInput.focus(); return; }
-            const passwordHash = await hashPassword(password, account.salt);
-            if (passwordHash !== account.passwordHash) { setError('הסיסמה לא נכונה. נסה שוב.'); passwordInput.focus(); return; }
-            finish(account.username, false, rememberInput.checked);
+            const cred = await auth.signInWithEmailAndPassword(email, password);
+            finishUser(cred.user);
           }
         } catch (err) {
-          setError('משהו השתבש בשמירת הפרופיל. נסה שוב, או המשך כאורח.');
+          setError(hebrewAuthError(err));
         } finally {
           submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
         }
       });
     })();
