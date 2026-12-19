@@ -182,6 +182,18 @@
         <button type="button" id="loginGuest" class="btn-race cut-corner-sm w-full py-3 mt-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-bold border border-zinc-700">המשך כאורח</button>
       </form>
 
+      <div id="loginCodeView" class="hidden">
+        <p class="text-zinc-300 text-sm font-bold mb-4 text-center">שלחנו קוד בן 6 ספרות למייל שלך 📧<br/><span class="text-zinc-500 text-xs">הקלד אותו כאן כדי לאמת את החשבון (תקף 15 דקות)</span></p>
+        <input id="loginCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------" dir="ltr"
+          class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-black text-3xl tracking-[0.5em] text-center px-3.5 py-4 mb-4 placeholder:text-zinc-700" />
+        <p id="loginCodeError" class="hidden text-sm font-bold text-rose-400 bg-rose-500/10 border border-rose-500/40 px-3 py-2 mb-4" aria-live="polite"></p>
+        <button type="button" id="loginCodeSubmit" class="btn-race cut-corner-sm w-full py-3.5 bg-[#ff4d00] hover:bg-[#ff5f1a] text-white font-black text-lg border-b-4 border-[#9a2d00]">אמת וכניסה 🏁</button>
+        <div class="flex items-center justify-between mt-3">
+          <button type="button" id="loginCodeResend" class="text-xs font-bold text-zinc-400 hover:text-[#e6ff00]">שלח קוד חדש</button>
+          <button type="button" id="loginCodeSkip" class="text-xs font-bold text-zinc-500 hover:text-zinc-300">אאמת אחר כך</button>
+        </div>
+      </div>
+
       <p class="text-center text-[11px] leading-relaxed text-zinc-500 font-bold mt-5">החשבון נשמר בשרתי Firebase (Google) ועובד בכל מכשיר.<br/>הסיסמה מוצפנת אצלם — גם בעל המשחק לא רואה אותה.</p>
     </div>
   </div>
@@ -349,7 +361,8 @@
 
       <!-- דוושת גז (גבוהה וצרה בסגנון דוושת מרוצים עם פס זוהר) -->
       <button id="btnBoost" title="דוושת גז" class="btn-race relative w-14 h-24 sm:w-16 sm:h-28 rounded-t-2xl rounded-b-lg bg-gradient-to-b from-zinc-700 via-zinc-800 to-zinc-950 border-2 border-zinc-500 border-b-4 border-b-[#ff4d00] flex flex-col items-center justify-between py-2.5 px-2 shadow-[0_12px_25px_rgba(0,0,0,0.92),inset_0_2px_4px_rgba(255,255,255,0.25)]">
-        <div class="w-full h-1.5 rounded-full bg-[#e6ff00] shadow-[0_0_8px_#e6ff00]"></div>
+        <div id="gasFill" class="absolute bottom-0 left-0 right-0 bg-[#ff4d00]/35 pointer-events-none transition-[height] duration-75" style="height:0%"></div>
+        <div class="w-full h-1.5 rounded-full bg-[#e6ff00] shadow-[0_0_8px_#e6ff00] relative"></div>
         <div class="w-full flex flex-col gap-2 px-0.5">
           <div class="w-full h-1.5 rounded-full bg-zinc-950/90 border-b border-zinc-600/40"></div>
           <div class="w-full h-1.5 rounded-full bg-zinc-950/90 border-b border-zinc-600/40"></div>
@@ -668,6 +681,10 @@
       /* התראת מייל לבעל המשחק בכל התחברות (Web3Forms, חינמי עד 250 בחודש).
          המפתח הוא כינוי ציבורי לכתובת המייל, לא סוד. */
       const WEB3FORMS_ACCESS_KEY = "23aba086-efd6-4d3f-af54-0daf97a76120";
+      /* קוד אימות במייל לנרשם (EmailJS, חינמי עד 200 בחודש) */
+      const EMAILJS_PUBLIC_KEY = "";
+      const EMAILJS_SERVICE_ID = "";
+      const EMAILJS_TEMPLATE_ID = "";
       const screen = document.getElementById('loginScreen');
       const form = document.getElementById('loginForm');
       const usernameWrap = document.getElementById('loginUsernameWrap');
@@ -847,6 +864,50 @@
         return true;
       }
 
+      async function sha256Hex(text) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      let pendingCodeUser = null;
+      async function sendVerificationCode(user, username) {
+        if (!EMAILJS_PUBLIC_KEY || !EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID) return false;
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        const hash = await sha256Hex(code + ':' + user.uid);
+        if (db) {
+          try {
+            await db.collection('players').doc(user.uid).set({
+              verifyCodeHash: hash,
+              verifyCodeExpires: Date.now() + 15 * 60 * 1000,
+              verifyAttempts: 0,
+              emailVerifiedCode: false
+            }, { merge: true });
+          } catch (e) {}
+        }
+        const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            service_id: EMAILJS_SERVICE_ID,
+            template_id: EMAILJS_TEMPLATE_ID,
+            user_id: EMAILJS_PUBLIC_KEY,
+            template_params: { email: user.email, username: username || user.displayName || 'שחקן', code }
+          })
+        });
+        return res.ok;
+      }
+
+      function showCodeView(user) {
+        pendingCodeUser = user;
+        form.classList.add('hidden');
+        document.getElementById('loginCodeView').classList.remove('hidden');
+        setTimeout(() => document.getElementById('loginCodeInput').focus(), 60);
+      }
+      function hideCodeView() {
+        document.getElementById('loginCodeView').classList.add('hidden');
+        form.classList.remove('hidden');
+      }
+
       function notifyOwnerByEmail(kind, user) {
         if (!WEB3FORMS_ACCESS_KEY) return;
         try {
@@ -1017,6 +1078,50 @@
         screen.addEventListener(type, e => { e.stopPropagation(); }, true);
       });
 
+      document.getElementById('loginCodeSubmit').addEventListener('click', async () => {
+        const input = document.getElementById('loginCodeInput');
+        const errBox = document.getElementById('loginCodeError');
+        const code = input.value.trim();
+        const fail = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+        if (!pendingCodeUser) return;
+        if (!/^\d{6}$/.test(code)) { fail('הקלד את הקוד בן 6 הספרות מהמייל.'); return; }
+        try {
+          const ref = db.collection('players').doc(pendingCodeUser.uid);
+          const snap = await ref.get();
+          const data = snap.exists ? snap.data() : {};
+          if (!data.verifyCodeHash || Date.now() > (data.verifyCodeExpires || 0)) { fail('הקוד פג תוקף. לחץ "שלח קוד חדש".'); return; }
+          if ((data.verifyAttempts || 0) >= 5) { fail('יותר מדי ניסיונות. לחץ "שלח קוד חדש".'); return; }
+          const hash = await sha256Hex(code + ':' + pendingCodeUser.uid);
+          if (hash !== data.verifyCodeHash) {
+            await ref.set({ verifyAttempts: (data.verifyAttempts || 0) + 1 }, { merge: true });
+            fail('הקוד לא נכון. נסה שוב.');
+            return;
+          }
+          await ref.set({ emailVerifiedCode: true, verifyCodeHash: null, verifyCodeExpires: null }, { merge: true });
+          const user = pendingCodeUser;
+          pendingCodeUser = null;
+          hideCodeView();
+          finishUser(user);
+        } catch (e) { fail('משהו השתבש. נסה שוב בעוד רגע.'); }
+      });
+      document.getElementById('loginCodeResend').addEventListener('click', async () => {
+        if (!pendingCodeUser) return;
+        const errBox = document.getElementById('loginCodeError');
+        try {
+          const ok = await sendVerificationCode(pendingCodeUser);
+          errBox.textContent = ok ? 'שלחנו קוד חדש למייל 📧' : 'לא הצלחנו לשלוח קוד. נסה שוב.';
+          errBox.className = 'text-sm font-bold px-3 py-2 mb-4 border ' + (ok
+            ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/40'
+            : 'text-rose-400 bg-rose-500/10 border-rose-500/40');
+        } catch (e) { errBox.textContent = 'לא הצלחנו לשלוח קוד. נסה שוב.'; errBox.classList.remove('hidden'); }
+      });
+      document.getElementById('loginCodeSkip').addEventListener('click', () => {
+        const user = pendingCodeUser;
+        pendingCodeUser = null;
+        hideCodeView();
+        if (user) finishUser(user);
+      });
+
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const username = usernameInput.value.trim();
@@ -1039,6 +1144,13 @@
             const cred = await auth.createUserWithEmailAndPassword(email, password);
             try { await cred.user.updateProfile({ displayName: username }); } catch (e) {}
             notifyOwnerByEmail('הרשמה חדשה', cred.user);
+            let codeSent = false;
+            try { codeSent = await sendVerificationCode(cred.user, username); } catch (e) {}
+            if (codeSent) {
+              setPlayer(cred.user);
+              showCodeView(cred.user);
+              return;
+            }
             try {
               await cred.user.sendEmailVerification({ url: location.origin + location.pathname });
               setMessage('ברוך הבא, ' + username + '! 🎉 שלחנו מייל אימות ל-' + email + ' — לחץ על הקישור שבו כדי לאמת את החשבון.', true);
@@ -1801,7 +1913,7 @@
           chaseTimer: 0,
           reason: ''
         },
-        input: { left: false, right: false, boost: false, brake: false },
+        input: { left: false, right: false, boost: false, brake: false, throttle: 0, throttleRamp: false },
         player: {
           x: getLaneCenterX(1),
           vx: 0,
@@ -3404,10 +3516,19 @@
           if (hasBpPerk('ACCEL_3')) accelMult *= 1.2;
 
           if (state.input.boost) {
-            state.isBoosting = true;
-            const realisticBoostFactor = isRealistic ? 1.85 : 1.0;
-            p.speed += activeCar.accel * accelMult * 0.34 * realisticBoostFactor * dt;
-            p.pitchAngle += (0.025 - p.pitchAngle) * Math.min(1, 6 * dt);
+            if (state.input.throttleRamp) state.input.throttle = Math.min(1, state.input.throttle + dt * 0.85);
+            const throttle = Math.max(0.12, Math.min(1, state.input.throttle || 1));
+            state.isBoosting = throttle > 0.45;
+            if (throttle <= 0.45) {
+              /* לחיצה קלה: שיוט במהירות קבועה בערך לפי עוצמת הלחיצה */
+              const cruiseTarget = 9 + throttle * 58;
+              p.speed += (cruiseTarget - p.speed) * Math.min(1, 1.1 * dt);
+            } else {
+              /* לחיצה חזקה: האצה מלאה כמו קודם */
+              const realisticBoostFactor = isRealistic ? 1.85 : 1.0;
+              p.speed += activeCar.accel * accelMult * 0.34 * realisticBoostFactor * (0.55 + 0.45 * throttle) * dt;
+            }
+            p.pitchAngle += (0.025 * throttle - p.pitchAngle) * Math.min(1, 6 * dt);
           } else {
             state.isBoosting = false;
             if (state.input.brake) {
@@ -4231,7 +4352,7 @@
         }
         if (e.key === 'ArrowLeft' || code === 'KeyA' || k === 'a' || k === 'ש') state.input.left = true;
         if (e.key === 'ArrowRight' || code === 'KeyD' || k === 'd' || k === 'ג') state.input.right = true;
-        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') state.input.boost = true;
+        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') { if (!state.input.boost) { state.input.throttle = 0.2; } state.input.boost = true; state.input.throttleRamp = true; }
         if (e.key === 'ArrowDown' || code === 'KeyS' || k === 's' || k === 'ד') state.input.brake = true;
       }, { passive: false });
 
@@ -4240,7 +4361,7 @@
         const k = (e.key || '').toLowerCase();
         if (e.key === 'ArrowLeft' || code === 'KeyA' || k === 'a' || k === 'ש') state.input.left = false;
         if (e.key === 'ArrowRight' || code === 'KeyD' || k === 'd' || k === 'ג') state.input.right = false;
-        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') state.input.boost = false;
+        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') { state.input.boost = false; state.input.throttle = 0; state.input.throttleRamp = false; }
         if (e.key === 'ArrowDown' || code === 'KeyS' || k === 's' || k === 'ד') state.input.brake = false;
       });
 
@@ -4273,7 +4394,43 @@
 
       bindHoldButton(btnLeft, 'left');
       bindHoldButton(btnRight, 'right');
-      bindHoldButton(btnBoost, 'boost');
+      /* דוושת גז אנלוגית: נמוך בדוושה = לחיצה קלה/שיוט, גבוה = גז מלא. אפשר לגרור תוך כדי לחיצה */
+      (function bindGasPedal(el) {
+        if (!el) return;
+        const fill = document.getElementById('gasFill');
+        let activePointer = null;
+        const setFromEvent = e => {
+          const rect = el.getBoundingClientRect();
+          const ratio = 1 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+          let throttle = 0.15 + 0.85 * ratio;
+          if (e.pressure && e.pressure > 0.6) throttle = 1;
+          state.input.throttle = throttle;
+          if (fill) fill.style.height = Math.round(throttle * 100) + '%';
+        };
+        const release = () => {
+          activePointer = null;
+          state.input.boost = false;
+          state.input.throttle = 0;
+          state.input.throttleRamp = false;
+          el.classList.remove('btn-pressed');
+          if (fill) fill.style.height = '0%';
+        };
+        el.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          sound.init();
+          activePointer = e.pointerId;
+          try { el.setPointerCapture(e.pointerId); } catch (err) {}
+          state.input.boost = true;
+          state.input.throttleRamp = false;
+          setFromEvent(e);
+          el.classList.add('btn-pressed');
+        });
+        el.addEventListener('pointermove', e => {
+          if (activePointer === e.pointerId && state.input.boost) setFromEvent(e);
+        });
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+      })(btnBoost);
       bindHoldButton(btnBrake, 'brake');
 
       if (btnHorn) {
