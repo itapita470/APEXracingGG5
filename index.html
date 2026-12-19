@@ -663,8 +663,8 @@
       };
       const GUEST_KEY = 'apex_cutter_guest_v1';
       const GAME_SAVE_KEY = 'apex_cutter_3d_v3';
-      const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v1';
-      const MIGRATION_KEY = 'apex_cutter_cloud_migration_v1';
+      const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v2';
+      const MIGRATION_KEY = 'apex_cutter_cloud_migration_v2';
       /* התראת מייל לבעל המשחק בכל התחברות (Web3Forms, חינמי עד 250 בחודש).
          המפתח הוא כינוי ציבורי לכתובת המייל, לא סוד. */
       const WEB3FORMS_ACCESS_KEY = "23aba086-efd6-4d3f-af54-0daf97a76120";
@@ -764,7 +764,11 @@
           };
           try {
             const rawSave = localStorage.getItem(GAME_SAVE_KEY);
-            if (rawSave) { data.save = JSON.parse(rawSave); data.saveUpdatedAt = firebase.firestore.FieldValue.serverTimestamp(); }
+            if (rawSave && currentSaveOwner() === user.uid && !window.__apexSaveSwapping) {
+              data.save = JSON.parse(rawSave);
+              data.save._saveOwnerV2 = user.uid;
+              data.saveUpdatedAt = firebase.firestore.FieldValue.serverTimestamp();
+            }
           } catch (e) {}
           if (isNewLogin) {
             data.lastLoginAt = firebase.firestore.FieldValue.serverTimestamp();
@@ -795,7 +799,7 @@
       function stashCurrentSave() {
         try {
           const raw = localStorage.getItem(GAME_SAVE_KEY);
-          if (raw) localStorage.setItem('apex_cutter_save_' + currentSaveOwner(), raw);
+          if (raw) localStorage.setItem('apex_cutter_save2_' + currentSaveOwner(), raw);
         } catch (e) {}
       }
       function applySave(raw) {
@@ -809,7 +813,7 @@
           }
         } catch (e) {}
       }
-      function reloadGame() { try { location.reload(); } catch (e) {} }
+      function reloadGame() { window.__apexSaveSwapping = true; try { location.reload(); } catch (e) {} }
 
       async function switchSaveToUser(user) {
         if (currentSaveOwner() === user.uid) return false;
@@ -819,11 +823,11 @@
         if (db) {
           try {
             const snap = await db.collection('players').doc(user.uid).get();
-            if (snap.exists && snap.data().save) raw = JSON.stringify(snap.data().save);
+            if (snap.exists && snap.data().save && snap.data().save._saveOwnerV2 === user.uid) raw = JSON.stringify(snap.data().save);
           } catch (e) {}
         }
         if (!raw) {
-          try { raw = localStorage.getItem('apex_cutter_save_' + user.uid); } catch (e) {}
+          try { raw = localStorage.getItem('apex_cutter_save2_' + user.uid); } catch (e) {}
         }
         if (!raw && previousOwner === 'guest') {
           /* מעבר חד-פעמי: החשבון הראשון יורש את התקדמות האורח שהייתה במכשיר */
@@ -831,7 +835,7 @@
           try { migrated = localStorage.getItem(MIGRATION_KEY) === '1'; } catch (e) {}
           if (!migrated) {
             try {
-              raw = localStorage.getItem('apex_cutter_save_guest');
+              raw = localStorage.getItem('apex_cutter_save2_guest') || localStorage.getItem(GAME_SAVE_KEY);
               localStorage.setItem(MIGRATION_KEY, '1');
             } catch (e) {}
           }
@@ -846,7 +850,7 @@
         if (currentSaveOwner() === 'guest') return false;
         stashCurrentSave();
         let raw = null;
-        try { raw = localStorage.getItem('apex_cutter_save_guest'); } catch (e) {}
+        try { raw = localStorage.getItem('apex_cutter_save2_guest') || localStorage.getItem(GAME_SAVE_KEY); } catch (e) {}
         applySave(raw);
         try { localStorage.setItem(SAVE_OWNER_KEY, 'guest'); } catch (e) {}
         reloadGame();
@@ -1591,6 +1595,7 @@
       let saveData = loadSavedData();
 
       function persistSave() {
+        if (window.__apexSaveSwapping) return; /* החלפת משתמש באמצע — לא לדרוס את השמירה שהוחלפה */
         const serialized = JSON.stringify(saveData);
         try {
           localStorage.setItem(STORAGE_KEY, serialized);
