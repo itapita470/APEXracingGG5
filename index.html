@@ -103,6 +103,11 @@
     .turntable-ring {
       animation: turntablePulse 4.5s ease-in-out infinite;
     }
+
+    /* מסך התחברות — תוספת בלבד, בלי שינוי בעיצוב המשחק */
+    #loginScreen { touch-action: auto; }
+    #loginScreen input { user-select: text; -webkit-user-select: text; touch-action: auto; }
+    #loginScreen input:focus { outline: 2px solid #e6ff00; outline-offset: 1px; }
   </style>
 </head>
 <body class="relative">
@@ -121,6 +126,57 @@
         <span id="loadingStatusText">טוען מנוע פיזיקה וכבישים...</span>
         <span id="loadingPercentText" class="text-[#e6ff00]">0%</span>
       </div>
+    </div>
+  </div>
+
+
+  <!-- מסך התחברות בכניסה (פרופיל מקומי במכשיר) -->
+  <div id="loginScreen" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-[#090b0f]/95 p-4 transition-opacity duration-500" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <div class="carbon-panel cut-corner w-full max-w-md p-6 sm:p-8">
+      <div class="text-center mb-5">
+        <div class="font-mono-tech text-[11px] font-extrabold tracking-[0.25em] text-[#ff4d00] mb-1">APEX ENGINE // DRIVER LOGIN</div>
+        <h2 id="loginTitle" class="font-mono-tech text-3xl sm:text-4xl font-black text-white tracking-tight" dir="ltr">APEX <span class="text-[#ff4d00]">CUTTER</span></h2>
+        <p class="text-zinc-400 text-sm font-bold mt-2">התחבר כדי להיכנס למסלול 🏎️</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 mb-5" role="tablist" aria-label="התחברות או הרשמה">
+        <button type="button" id="loginTabLogin" class="btn-race cut-corner-sm py-2.5 font-black text-sm border-2">התחברות</button>
+        <button type="button" id="loginTabRegister" class="btn-race cut-corner-sm py-2.5 font-black text-sm border-2">הרשמה</button>
+      </div>
+
+      <form id="loginForm" novalidate>
+        <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginUsername">שם משתמש</label>
+        <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="16" placeholder="לדוגמה: ItaiRacer"
+          class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 mb-4 placeholder:text-zinc-600" />
+
+        <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginPassword">סיסמה</label>
+        <div class="relative mb-4">
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="לפחות 4 תווים"
+            class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 pl-16 placeholder:text-zinc-600" />
+          <button type="button" id="loginTogglePassword" class="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-black text-[#00d2ff] px-2 py-1">הצג</button>
+        </div>
+
+        <div id="loginConfirmWrap" class="hidden">
+          <label class="block text-xs font-extrabold text-zinc-300 mb-1.5" for="loginConfirmPassword">אימות סיסמה</label>
+          <input id="loginConfirmPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="הקלד את הסיסמה שוב"
+            class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] text-white font-bold px-3.5 py-3 mb-4 placeholder:text-zinc-600" />
+        </div>
+
+        <div class="flex items-center justify-between mb-4">
+          <label class="flex items-center gap-2 text-sm font-bold text-zinc-300 cursor-pointer">
+            <input id="loginRemember" type="checkbox" checked class="w-4 h-4 accent-[#e6ff00]" />
+            זכור אותי במכשיר הזה
+          </label>
+          <button type="button" id="loginReset" class="text-xs font-bold text-zinc-500 hover:text-rose-400">שכחתי / איפוס פרופיל</button>
+        </div>
+
+        <p id="loginError" class="hidden text-sm font-bold text-rose-400 bg-rose-500/10 border border-rose-500/40 px-3 py-2 mb-4" aria-live="polite"></p>
+
+        <button type="submit" id="loginSubmit" class="btn-race cut-corner-sm w-full py-3.5 bg-[#ff4d00] hover:bg-[#ff5f1a] text-white font-black text-lg border-b-4 border-[#9a2d00]">כניסה למשחק 🏁</button>
+        <button type="button" id="loginGuest" class="btn-race cut-corner-sm w-full py-3 mt-2.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-bold border border-zinc-700">המשך כאורח</button>
+      </form>
+
+      <p class="text-center text-[11px] leading-relaxed text-zinc-500 font-bold mt-5">הפרופיל נשמר במכשיר הזה בלבד ולא נשלח לשרת.<br/>הסיסמה נשמרת כגיבוב (hash), לא כטקסט גלוי.</p>
     </div>
   </div>
 
@@ -576,6 +632,168 @@
       </div>
     </div>
   </div>
+
+
+  <script>
+    /* מסך התחברות מקומי — רץ בנפרד ולא משנה את לוגיקת המשחק */
+    (() => {
+      const ACCOUNT_KEY = 'apex_cutter_account_v1';
+      const SESSION_KEY = 'apex_cutter_session_v1';
+      const screen = document.getElementById('loginScreen');
+      const form = document.getElementById('loginForm');
+      const usernameInput = document.getElementById('loginUsername');
+      const passwordInput = document.getElementById('loginPassword');
+      const confirmWrap = document.getElementById('loginConfirmWrap');
+      const confirmInput = document.getElementById('loginConfirmPassword');
+      const rememberInput = document.getElementById('loginRemember');
+      const errorBox = document.getElementById('loginError');
+      const submitBtn = document.getElementById('loginSubmit');
+      const tabLogin = document.getElementById('loginTabLogin');
+      const tabRegister = document.getElementById('loginTabRegister');
+      let mode = 'login';
+      let shown = false;
+
+      function readJSON(storage, key) {
+        try { const raw = storage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+      }
+      function getAccount() { return readJSON(localStorage, ACCOUNT_KEY); }
+      function getSession() { return readJSON(localStorage, SESSION_KEY) || readJSON(sessionStorage, SESSION_KEY); }
+
+      function setError(msg) {
+        if (!msg) { errorBox.classList.add('hidden'); errorBox.textContent = ''; return; }
+        errorBox.textContent = msg;
+        errorBox.classList.remove('hidden');
+      }
+
+      function setMode(next) {
+        mode = next;
+        const active = 'btn-race cut-corner-sm py-2.5 font-black text-sm border-2 border-[#ff4d00] bg-[#ff4d00]/15 text-white';
+        const idle = 'btn-race cut-corner-sm py-2.5 font-black text-sm border-2 border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:border-zinc-600';
+        tabLogin.className = mode === 'login' ? active : idle;
+        tabRegister.className = mode === 'register' ? active : idle;
+        confirmWrap.classList.toggle('hidden', mode !== 'register');
+        passwordInput.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+        submitBtn.textContent = mode === 'register' ? 'יצירת חשבון וכניסה 🏁' : 'כניסה למשחק 🏁';
+        setError('');
+      }
+
+      function finish(username, guest, remember) {
+        const session = { username, guest: !!guest, loginAt: Date.now() };
+        try {
+          (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, JSON.stringify(session));
+          if (remember) sessionStorage.removeItem(SESSION_KEY); else localStorage.removeItem(SESSION_KEY);
+        } catch (e) {}
+        window.APEX_PLAYER = session;
+        window.dispatchEvent(new CustomEvent('apex:login', { detail: session }));
+        screen.style.opacity = '0';
+        setTimeout(() => { screen.classList.add('hidden'); screen.style.opacity = ''; }, 350);
+      }
+
+      function showIfNeeded() {
+        const session = getSession();
+        if (session && session.username) { window.APEX_PLAYER = session; return; }
+        if (shown) return;
+        shown = true;
+        const account = getAccount();
+        if (account && account.username) usernameInput.value = account.username;
+        setMode(account ? 'login' : 'register');
+        screen.classList.remove('hidden');
+        setTimeout(() => (usernameInput.value ? passwordInput : usernameInput).focus(), 60);
+      }
+      window.__apexShowLoginIfNeeded = showIfNeeded;
+
+      /* גיבוי: אם מסך הטעינה כבר נסגר לפני שהפונקציה נקראה */
+      const watcher = setInterval(() => {
+        const loading = document.getElementById('loadingScreen');
+        if (!loading || loading.classList.contains('hidden')) { clearInterval(watcher); showIfNeeded(); }
+      }, 400);
+      setTimeout(() => clearInterval(watcher), 15000);
+
+      async function hashPassword(password, salt) {
+        const text = salt + ':' + password;
+        if (window.crypto && crypto.subtle && window.isSecureContext) {
+          const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        return (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
+      }
+
+      function makeSalt() {
+        const arr = new Uint8Array(16);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+        else for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      tabLogin.addEventListener('click', () => setMode('login'));
+      tabRegister.addEventListener('click', () => setMode('register'));
+      document.getElementById('loginTogglePassword').addEventListener('click', (e) => {
+        const show = passwordInput.type === 'password';
+        passwordInput.type = show ? 'text' : 'password';
+        e.currentTarget.textContent = show ? 'הסתר' : 'הצג';
+        passwordInput.focus();
+      });
+      document.getElementById('loginGuest').addEventListener('click', () => finish('אורח', true, false));
+      document.getElementById('loginReset').addEventListener('click', () => {
+        if (!getAccount()) { setError('אין פרופיל שמור במכשיר הזה. אפשר להירשם עכשיו.'); setMode('register'); return; }
+        if (!confirm('לאפס את הפרופיל המקומי? שם המשתמש והסיסמה יימחקו מהמכשיר הזה.')) return;
+        try {
+          localStorage.removeItem(ACCOUNT_KEY);
+          localStorage.removeItem(SESSION_KEY);
+          sessionStorage.removeItem(SESSION_KEY);
+        } catch (e) {}
+        usernameInput.value = ''; passwordInput.value = ''; confirmInput.value = '';
+        setMode('register');
+        setError('הפרופיל אופס. אפשר ליצור חשבון חדש.');
+      });
+      [usernameInput, passwordInput, confirmInput].forEach(el => el.addEventListener('input', () => setError('')));
+
+      /* שהקלדה במסך ההתחברות לא תפעיל מקשי משחק (P / R / C / רווח) */
+      ['keydown', 'keyup'].forEach(type => {
+        screen.addEventListener(type, e => { e.stopPropagation(); }, true);
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value;
+        if (username.length < 3) { setError('שם המשתמש צריך להכיל לפחות 3 תווים.'); usernameInput.focus(); return; }
+        if (password.length < 4) { setError('הסיסמה צריכה להכיל לפחות 4 תווים.'); passwordInput.focus(); return; }
+
+        submitBtn.disabled = true;
+        try {
+          const account = getAccount();
+          if (mode === 'register') {
+            if (password !== confirmInput.value) { setError('הסיסמאות לא תואמות. נסה שוב.'); confirmInput.focus(); return; }
+            if (account && account.username.toLowerCase() === username.toLowerCase()) {
+              setError('כבר יש פרופיל עם שם המשתמש הזה במכשיר. עבור להתחברות.');
+              setMode('login'); return;
+            }
+            const salt = makeSalt();
+            const passwordHash = await hashPassword(password, salt);
+            localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ username, salt, passwordHash, createdAt: Date.now() }));
+            finish(username, false, rememberInput.checked);
+          } else {
+            if (!account) { setError('אין עדיין פרופיל במכשיר הזה. עבור להרשמה כדי ליצור אחד.'); setMode('register'); return; }
+            if (account.username.toLowerCase() !== username.toLowerCase()) { setError('שם המשתמש לא נמצא במכשיר הזה.'); usernameInput.focus(); return; }
+            const passwordHash = await hashPassword(password, account.salt);
+            if (passwordHash !== account.passwordHash) { setError('הסיסמה לא נכונה. נסה שוב.'); passwordInput.focus(); return; }
+            finish(account.username, false, rememberInput.checked);
+          }
+        } catch (err) {
+          setError('משהו השתבש בשמירת הפרופיל. נסה שוב, או המשך כאורח.');
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
 
   <script>
     (() => {
@@ -3677,7 +3895,10 @@
             clearInterval(loadTimer);
             setTimeout(() => {
               loadingScreen.style.opacity = '0';
-              setTimeout(() => loadingScreen.classList.add('hidden'), 500);
+              setTimeout(() => {
+                loadingScreen.classList.add('hidden');
+                if (window.__apexShowLoginIfNeeded) window.__apexShowLoginIfNeeded();
+              }, 500);
             }, 220);
           }
         }, 95);
