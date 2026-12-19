@@ -1045,6 +1045,11 @@
             const cred = await auth.createUserWithEmailAndPassword(email, password);
             try { await cred.user.updateProfile({ displayName: username }); } catch (e) {}
             notifyOwnerByEmail('הרשמה חדשה', cred.user);
+            try {
+              await cred.user.sendEmailVerification({ url: location.origin + location.pathname });
+              setMessage('ברוך הבא, ' + username + '! 🎉 שלחנו מייל אימות ל-' + email + ' — לחץ על הקישור שבו כדי לאמת את החשבון.', true);
+              await new Promise(res => setTimeout(res, 2200));
+            } catch (e) {}
             finishUser(cred.user);
           } else {
             const cred = await auth.signInWithEmailAndPassword(email, password);
