@@ -394,6 +394,7 @@
 
   <!-- פלאש מצלמת מהירות -->
   <div id="speedCamFlash" class="hidden fixed inset-0 z-40 bg-white/80 pointer-events-none"></div>
+  <div id="hornCooldown" class="hidden fixed left-1/2 top-[22%] -translate-x-1/2 z-40 pointer-events-none bg-zinc-950/90 border border-amber-400 text-amber-300 font-black text-sm px-4 py-2" style="border-radius:14px;">📯 הצופר בטעינה...</div>
   <div id="crashFlash" class="hidden fixed inset-0 z-40 pointer-events-none" style="background:radial-gradient(circle, rgba(255,60,0,0.15) 0%, rgba(180,0,0,0.55) 100%);"></div>
 
   <!-- פקדי מגע ולוח שעונים תחתון בזמן נהיגה -->
@@ -2088,8 +2089,22 @@
         return MAPS[saveData.selectedMap] || MAPS.CITY;
       }
 
+      let lastHonkAt = 0;
       function honkHorn() {
         if (state.screen !== 'PLAYING') return;
+        const nowMs = performance.now();
+        const waitMs = 3000 - (nowMs - lastHonkAt);
+        if (waitMs > 0) {
+          const toast = document.getElementById('hornCooldown');
+          if (toast) {
+            toast.textContent = `📯 Cooldown! הצופר מוכן בעוד ${(waitMs / 1000).toFixed(1)} שניות`;
+            toast.classList.remove('hidden');
+            clearTimeout(window.__hornToastTimer);
+            window.__hornToastTimer = setTimeout(() => toast.classList.add('hidden'), Math.min(waitMs, 1200));
+          }
+          return;
+        }
+        lastHonkAt = nowMs;
         sound.init();
         sound.playHorn();
         state.drivingIdleTimer = 0;
@@ -2311,17 +2326,41 @@
           win.position.set(0, 1.95, 0);
           group.add(win);
         } else {
-          const lower = new THREE.Mesh(new THREE.BoxGeometry(w, 0.62, l), bodyMat);
-          lower.position.set(0, 0.55, 0);
+          /* מכוניות יומיומיות: האצ'בק / סדאן / קרוסאובר כמו קיה פיקנטו, ריו, ספורטאז' */
+          const variant = Math.floor(Math.random() * 3);
+          const bodyH = variant === 2 ? 0.82 : 0.58;
+          const cabinH = variant === 2 ? 0.62 : 0.5;
+          const cabinL = variant === 0 ? l * 0.58 : variant === 1 ? l * 0.48 : l * 0.62;
+          const cabinZ = variant === 0 ? 0.35 : variant === 1 ? 0.05 : 0.15;
+          const lower = new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, l), bodyMat);
+          lower.position.set(0, 0.32 + bodyH / 2, 0);
           group.add(lower);
-
-          const cabin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.52, l * 0.52), glassMat);
-          cabin.position.set(0, 1.08, 0.1);
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, cabinH, cabinL), glassMat);
+          cabin.position.set(0, 0.32 + bodyH + cabinH / 2 - 0.04, cabinZ);
           group.add(cabin);
-
-          const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.08, l * 0.44), bodyMat);
-          roof.position.set(0, 1.35, 0.1);
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.8, 0.07, cabinL * 0.92), bodyMat);
+          roof.position.set(0, 0.32 + bodyH + cabinH - 0.02, cabinZ);
           group.add(roof);
+          /* מראות צד */
+          [-1, 1].forEach(side => {
+            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.1), bodyMat);
+            mirror.position.set(side * (w * 0.56), 0.32 + bodyH + 0.18, cabinZ - cabinL * 0.42);
+            group.add(mirror);
+          });
+          /* גריל ופנסים קדמיים, לוחית רישוי מאחור */
+          const grille = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 0.2, 0.06), darkMat);
+          grille.position.set(0, 0.55, -l * 0.5 - 0.02);
+          group.add(grille);
+          [-1, 1].forEach(side => {
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.06),
+              new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+            head.position.set(side * (w * 0.34), 0.72, -l * 0.5 - 0.02);
+            group.add(head);
+          });
+          const plateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.04),
+            new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          plateMesh.position.set(0, 0.52, l * 0.5 + 0.03);
+          group.add(plateMesh);
         }
 
         const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12);
@@ -2331,6 +2370,11 @@
             const wh = new THREE.Mesh(wheelGeo, darkMat);
             wh.position.set(side * (w * 0.48), 0.36, wz);
             group.add(wh);
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.3, 10),
+              new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.8, roughness: 0.3 }));
+            hub.rotation.z = Math.PI / 2;
+            hub.position.copy(wh.position);
+            group.add(hub);
           });
         });
 
@@ -3458,7 +3502,7 @@
         });
       });
 
-      const CAR_COLORS = ['#e4e4e7', '#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#64748b'];
+      const CAR_COLORS = ['#f1f5f9', '#e2e8f0', '#94a3b8', '#475569', '#1e293b', '#2563eb', '#b91c1c', '#0f766e', '#f8fafc', '#cbd5e1']; /* צבעים יומיומיים */
 
       function spawnTrafficWave() {
         const lanes = [0, 1, 2, 3];
@@ -4663,11 +4707,11 @@
           }
 
           if (window.__apexSkids) {
-            const skidStep = state.screen === 'PLAYING' ? state.player.speed * dt : 0;
+            const skidStep = state.screen === 'PLAYING' ? state.player.speed * 0.016 : 0;
             window.__apexSkids.forEach(skid => {
               if (!skid.visible) return;
               skid.position.z += skidStep;
-              skid.material.opacity -= dt * 0.05;
+              skid.material.opacity -= 0.016 * 0.05;
               if (skid.position.z > 26 || skid.material.opacity <= 0) skid.visible = false;
             });
           }
