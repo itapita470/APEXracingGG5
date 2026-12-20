@@ -338,6 +338,7 @@
 
   <!-- פלאש מצלמת מהירות -->
   <div id="speedCamFlash" class="hidden fixed inset-0 z-40 bg-white/80 pointer-events-none"></div>
+  <div id="crashFlash" class="hidden fixed inset-0 z-40 pointer-events-none" style="background:radial-gradient(circle, rgba(255,60,0,0.15) 0%, rgba(180,0,0,0.55) 100%);"></div>
 
   <!-- פקדי מגע ולוח שעונים תחתון בזמן נהיגה -->
   <div id="touchControls" class="hidden fixed inset-x-0 bottom-0 p-3 sm:p-5 z-20 flex items-end justify-between gap-2 pointer-events-none">
@@ -3536,8 +3537,11 @@
         state.screen = 'GAMEOVER';
         state.player.crashed = true;
         state.player.crashTimer = 0;
-        state.shakeTime = 0.45;
-        state.shakeIntensity = 0.35;
+        state.shakeTime = 0.9;
+        state.shakeIntensity = 0.8;
+        const cf = document.getElementById('crashFlash');
+        if (cf) { cf.classList.remove('hidden'); cf.style.opacity = '1'; setTimeout(() => { cf.style.transition = 'opacity 0.7s'; cf.style.opacity = '0'; setTimeout(() => cf.classList.add('hidden'), 750); }, 90); }
+        if (navigator.vibrate) navigator.vibrate([120, 60, 200]);
         state.input.left = state.input.right = state.input.boost = state.input.brake = false;
 
         sound.updateEngine(0, false, false);
@@ -3737,6 +3741,9 @@
           sound.updateTireScreech(0, false);
           state.player.crashTimer += dt;
           state.player.speed *= Math.pow(0.08, dt);
+          state.player.steerAngle = Math.sin(state.player.crashTimer * 9) * 0.5 * Math.exp(-state.player.crashTimer * 1.6);
+          state.player.rollAngle = Math.sin(state.player.crashTimer * 11) * 0.16 * Math.exp(-state.player.crashTimer * 1.8);
+          state.player.x += Math.sin(state.player.crashTimer * 7) * dt * 1.6 * Math.exp(-state.player.crashTimer * 1.5);
           scrollEnvironment(state.player.speed * dt);
           return;
         }
@@ -3757,7 +3764,15 @@
             if (state.input.throttleRamp) state.input.throttle = Math.min(1, state.input.throttle + dt * 0.85);
             const throttle = Math.max(0.12, Math.min(1, state.input.throttle || 1));
             state.isBoosting = throttle > 0.45;
-            if (throttle <= 0.45) {
+            if (isRealistic) {
+              /* ריאליסטי: מיקום הדוושה = מהירות יעד מדויקת (חצי דוושה ≈ 70, מלאה ≈ 140 קמ״ש),
+                 והרכב מתקרב אליה בעדינות — קל לכוון למהירות המותרת בלי לחרוג */
+              const targetKmh = throttle * 140;
+              const target = targetKmh / 3.6;
+              const rate = target > p.speed ? 0.55 : 1.4;
+              p.speed += (target - p.speed) * Math.min(1, rate * dt);
+              if (Math.abs(target - p.speed) < 0.15) p.speed = target;
+            } else if (throttle <= 0.45) {
               /* לחיצה קלה: שיוט במהירות קבועה בערך לפי עוצמת הלחיצה */
               const cruiseTarget = 9 + throttle * 58;
               p.speed += (cruiseTarget - p.speed) * Math.min(1, 1.1 * dt);
@@ -3772,7 +3787,7 @@
           } else {
             state.isBoosting = false;
             if (state.input.brake) {
-              p.speed = Math.max(0, p.speed - (isRealistic ? 16 : 11) * dt);
+              p.speed = Math.max(0, p.speed - (isRealistic ? 9 : 11) * dt);
             } else {
               // עזיבת גז: האטה הדרגתית עד עצירה מלאה (לא מהר ולא לאט)
               p.speed = Math.max(0, p.speed - (6 + p.speed * 0.12) * dt);
