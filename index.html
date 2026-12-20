@@ -2480,7 +2480,24 @@
         const h = type === 'BUS' ? 2.75 : type === 'TRUCK' ? 2.55 : 1.25;
         const l = type === 'BUS' ? 9.5 : type === 'TRUCK' ? 8.4 : 4.3;
 
-        if (type === 'TRUCK') {
+        if (type === 'TRUCK' && window.__apexTruckModel) {
+          const clone = window.__apexTruckModel.clone(true);
+          clone.rotation.y = Math.PI;
+          clone.scale.setScalar(1.02);
+          group.add(clone);
+          [-1, 1].forEach(side => {
+            const blink = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.09), blinkMat);
+            blink.name = side < 0 ? 'blinkLeft' : 'blinkRight';
+            blink.visible = false;
+            blink.position.set(side * (w * 0.46), 0.85, l * 0.5 + 0.03);
+            group.add(blink);
+            const brake = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.08), tailMat.clone());
+            brake.name = side < 0 ? 'brakeLeft' : 'brakeRight';
+            brake.position.set(side * (w * 0.34), 0.85, l * 0.5 + 0.03);
+            group.add(brake);
+          });
+          return group;
+        } else if (type === 'TRUCK') {
           const cab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 2.0, 2.2), bodyMat);
           cab.position.set(0, 1.15, -l * 0.5 + 1.1);
           group.add(cab);
@@ -3212,6 +3229,10 @@
             /* מכונית תנועה יומיומית אמיתית בתלת־ממד (האצ'בק קטנה, CC BY 4.0, polyfork.dev) */
             gltfLoader.load('https://polyfork.dev/cdn/small-hatchback-car-7e8ab3.glb', gltf => {
               window.__apexTrafficModel = gltf.scene;
+            }, undefined, () => {});
+            /* משאית אמיתית בתלת־ממד (CC BY 4.0, polyfork.dev) */
+            gltfLoader.load('https://polyfork.dev/cdn/six-wheel-utility-truck-c8f599.glb', gltf => {
+              window.__apexTruckModel = gltf.scene;
             }, undefined, () => {});
             /* איש ריאליסטי לתדלוק (CC BY 4.0, polyfork.dev) */
             gltfLoader.load('https://polyfork.dev/cdn/traveller-92f20c.glb', gltf => {
@@ -5513,7 +5534,7 @@
 
         const code = e.code;
         const k = (e.key || '').toLowerCase();
-        if (code === 'KeyH' || k === 'h' || k === 'י') {
+        if (code === 'KeyH' || code === 'KeyG' || k === 'h' || k === 'g' || k === 'י' || k === 'ע') {
           honkHorn();
           return;
         }
