@@ -5105,7 +5105,7 @@
               exteriorCarMesh.rotation.x = 0;
               exteriorCarMesh.rotation.y = performance.now() * 0.00055 + (window.__apexCarDragAngle || 0);
               if (window.__apexShopPartsTick) window.__apexShopPartsTick();
-              (function playerLights() {
+              window.__apexPlayerLightsTick = function() {
                 try {
                   if (!window.__apexPlayerLights) {
                     const g = new THREE.Group();
@@ -5128,7 +5128,7 @@
                     if (c.name === 'pBlinkRight') c.visible = state.blinker === 'RIGHT' && blinkOn;
                   });
                 } catch (e) {}
-              })();
+              }; window.__apexPlayerLightsTick();
             }
             const angle = performance.now() * 0.00035;
             camera.fov = 52;
@@ -5140,6 +5140,7 @@
             return;
           }
 
+          if (window.__apexPlayerLightsTick) window.__apexPlayerLightsTick();
           /* מחוץ ללובי: מחזירים את עולם הכביש ומסתירים את המחסן */
           if (showroomMesh && showroomMesh.visible) {
             showroomMesh.visible = false;
