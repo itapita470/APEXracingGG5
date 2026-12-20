@@ -918,6 +918,18 @@
               createdAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
             localStorage.removeItem('apex_ref_inviter_uid');
+            /* בונוס למוזמן רק אחרי הרשמה/כניסה, פעם אחת לחשבון */
+            const profRef = db.collection('players').doc(user.uid);
+            const prof = await profRef.get();
+            if (!prof.exists || !prof.data().referralBonusClaimed) {
+              await profRef.set({ referralBonusClaimed: true }, { merge: true });
+              if (typeof saveData !== 'undefined' && saveData) {
+                saveData.cash += 500000;
+                persistSave();
+                if (typeof syncMenuUI === 'function') syncMenuUI();
+                setTimeout(() => alert('🎁 קיבלת $500,000 מתנה על ההרשמה מההזמנה!'), 700);
+              }
+            }
           }
         } catch (e) {}
         try {
@@ -2123,20 +2135,6 @@
           }
         } catch (e) {}
       })();
-      /* מימוש בונוס ההזמנה אחרי שהשמירה נטענה */
-      (function claimInviteBonus() {
-        try {
-          const ref = localStorage.getItem('apex_ref_pending');
-          if (!ref) return;
-          localStorage.removeItem('apex_ref_pending');
-          if (typeof saveData !== 'undefined' && saveData) {
-            saveData.cash += 500000;
-            persistSave();
-            setTimeout(() => alert('🎁 קיבלת $500,000 מתנה מההזמנה של ' + ref + '!'), 600);
-          }
-        } catch (e) {}
-      })();
-
       const NUM_LANES = 4;
       const LANE_WIDTH = 3.5;
       const ROAD_WIDTH = NUM_LANES * LANE_WIDTH;
