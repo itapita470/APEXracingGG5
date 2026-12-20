@@ -4455,7 +4455,9 @@
               gs.z += forwardStep;
               if (gs.mesh) gs.mesh.position.z = gs.z;
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
-              const refuelingNow = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
+              const atStation = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
+              window.__apexAtGasStation = atStation;
+              const refuelingNow = atStation && window.__apexOutOfCar;
               if (window.__apexFuelPerson) {
                 window.__apexFuelPerson.visible = refuelingNow;
                 if (refuelingNow) {
@@ -4475,12 +4477,17 @@
                 state.fuel = Math.min(100, state.fuel + 9 * dt);
                 if (hudGasStationPill) {
                   hudGasStationPill.classList.remove('hidden');
-                  hudGasStationPill.textContent = state.fuel >= 99 ? '⛽ המיכל מלא! אפשר לצאת' : `⛽ מתדלק... ${Math.floor(state.fuel)}%`;
+                  hudGasStationPill.textContent = state.fuel >= 99 ? '⛽ המיכל מלא! לחץ F לחזור לרכב' : `⛽ מתדלק... ${Math.floor(state.fuel)}% (F לחזור)`;
                 }
                 if (!gs.refueled && state.fuel >= 95) {
                   gs.refueled = true;
                   state.score += 200;
                 }
+              }
+              if (atStation && !window.__apexOutOfCar && hudGasStationPill) {
+                hudGasStationPill.classList.remove('hidden');
+                hudGasStationPill.textContent = '⛽ לחץ F לצאת מהרכב ולתדלק';
+                p.speed = 0;
               }
               if (gs.z > 24) {
                 if (gs.mesh && scene) scene.remove(gs.mesh);
@@ -4866,7 +4873,20 @@
             applyMapTheme();
           }
 
-          if (state.cameraMode === 'POV') {
+          if (window.__apexOutOfCar) {
+            /* מבט מהעיניים של האדם שמתדלק */
+            if (cockpitRig) cockpitRig.visible = false;
+            if (window.__apexFuelPerson) window.__apexFuelPerson.visible = false;
+            if (exteriorCarMesh) {
+              exteriorCarMesh.visible = true;
+              exteriorCarMesh.position.set(p.x, 0, 0);
+              exteriorCarMesh.rotation.set(0, 0, 0);
+            }
+            camera.fov = 68;
+            camera.updateProjectionMatrix();
+            camera.position.set(p.x + 1.55, 1.62, 0.75);
+            camera.lookAt(p.x, 0.75, -0.3);
+          } else if (state.cameraMode === 'POV') {
             if (cockpitRig) {
               cockpitRig.visible = true;
               cockpitRig.position.set(p.x + shakeX, p.pitchAngle * 0.35 + shakeY, 0);
@@ -5105,6 +5125,11 @@
         const rawKey = (e.key || '').toLowerCase();
         if (e.code === 'KeyC' || rawKey === 'c' || rawKey === 'ב') {
           e.preventDefault();
+          if (code === 'KeyF' || k === 'f') {
+            if (window.__apexAtGasStation || window.__apexOutOfCar) {
+              window.__apexOutOfCar = !window.__apexOutOfCar;
+            }
+          }
           const modes = ['POV', 'CHASE', 'HOOD', 'TOP'];
           const nextIdx = (modes.indexOf(state.cameraMode) + 1) % modes.length;
           state.cameraMode = modes[nextIdx];
