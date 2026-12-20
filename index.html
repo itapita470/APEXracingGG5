@@ -71,6 +71,67 @@
       transform: translateY(2px) scale(0.97) !important;
       filter: brightness(1.18);
     }
+    /* כפתורים בסגנון MR RACER: מבריקים, מעוגלים, עם שפה תחתונה עבה כמו כפתור תלת־ממדי.
+       רק מראה — מיקומים וגדלים לא משתנים. */
+    button {
+      border-radius: 14px !important;
+      clip-path: none !important;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -4px 0 rgba(0,0,0,0.35), 0 6px 14px rgba(0,0,0,0.55) !important;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+      font-style: italic;
+      letter-spacing: 0.02em;
+      position: relative;
+    }
+    button:active {
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.2), inset 0 -1px 0 rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.55) !important;
+    }
+    #btnStartGame {
+      background: linear-gradient(180deg, #ffb03a 0%, #ff6a00 45%, #f03d00 100%) !important;
+      color: #fff !important;
+      border: 2px solid #ffd28a !important;
+      font-size: clamp(20px, 4vw, 30px) !important;
+      text-shadow: 0 2px 0 rgba(120,30,0,0.8);
+    }
+    #btnOpenGarage {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 55%, #15803d 100%) !important;
+      color: #fff !important;
+      border: 2px solid #bbf7d0 !important;
+    }
+    #btnMenuBattlePassBottom, #btnOpenBattlePass {
+      background: linear-gradient(180deg, #fde047 0%, #eab308 55%, #ca8a04 100%) !important;
+      color: #422006 !important;
+      border: 2px solid #fef08a !important;
+    }
+    #btnBoost {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 60%, #14532d 100%) !important;
+      border: 2px solid #bbf7d0 !important;
+      border-radius: 18px !important;
+    }
+    #btnBrake {
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 60%, #7f1d1d 100%) !important;
+      border: 2px solid #fecaca !important;
+      border-radius: 18px !important;
+    }
+    #btnLeft, #btnRight {
+      background: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 100%) !important;
+      border: 2px solid rgba(255,255,255,0.55) !important;
+      border-radius: 50% !important;
+      backdrop-filter: blur(2px);
+    }
+    .map-btn, .gamemode-btn {
+      border-radius: 12px !important;
+      background: linear-gradient(180deg, #2b3242 0%, #141922 100%) !important;
+    }
+    .map-btn {
+      padding: 10px 8px !important;
+      min-height: 64px;
+    }
+    .map-btn > div:first-child {
+      height: 22px !important;
+      border-radius: 8px;
+      margin-bottom: 6px !important;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.4), inset 0 -6px 10px rgba(0,0,0,0.35);
+    }
     .gauge-needle {
       transform-origin: 50px 50px;
       transition: transform 0.06s linear;
@@ -1608,7 +1669,8 @@
         { id: 'SUPERFAST_812_V12', name: 'SUPERFAST 812 V12', tag: 'גראן טוריסמו V12', price: 75000, accel: 9.6, maxKmh: 620, handling: 24.0, cashMult: 4.5, hood: '#b91c1c', trim: '#e2e8f0', desc: 'קופה איטלקית אדומה עם 800 כ״ס (+350% כסף)' },
         { id: 'CYBER_ROADSTER', name: 'CYBER ROADSTER', tag: 'רודסטר שטוחה פתוחה', price: 100000, accel: 10.4, maxKmh: 560, handling: 25.5, cashMult: 5.2, hood: '#e11d2e', trim: '#111827', desc: 'רודסטר אדומה שטוחה ופתוחה כמו בתמונה, האצה הדרגתית עד מהירות מטורפת (+420% כסף)' },
         { id: 'AERO_FLATLINE', name: 'AERO FLATLINE GT', tag: 'ספורט שטוחה קיצונית', price: 140000, accel: 11.4, maxKmh: 600, handling: 27.0, cashMult: 6.0, hood: '#7c3aed', trim: '#22d3ee', desc: 'מרכב שטוח כמו חץ עם כנף ענקית, מטפסת במהירות בהדרגה (+500% כסף)' },
-        { id: 'NEON_VIPER_X', name: 'NEON VIPER X', tag: 'מפלצת שטוחה משוגעת', price: 200000, accel: 12.4, maxKmh: 640, handling: 28.5, cashMult: 7.0, hood: '#052e16', trim: '#a3e635', desc: 'הכי שטוחה והכי משוגעת במוסך, האצה הדרגתית עד 640 קמ״ש (+600% כסף)' }
+        { id: 'NEON_VIPER_X', name: 'NEON VIPER X', tag: 'מפלצת שטוחה משוגעת', price: 200000, accel: 12.4, maxKmh: 640, handling: 28.5, cashMult: 7.0, hood: '#052e16', trim: '#a3e635', desc: 'הכי שטוחה והכי משוגעת במוסך, האצה הדרגתית עד 640 קמ״ש (+600% כסף)' },
+        { id: 'VOID_ARROW_R', name: 'VOID ARROW R', tag: 'חץ שטוח מהעתיד', price: 280000, accel: 13.2, maxKmh: 680, handling: 30.0, cashMult: 8.0, hood: '#0ea5e9', trim: '#e0f2fe', desc: 'הכי שטוחה והכי מהירה במוסך, מטפסת בהדרגה עד 680 קמ״ש (+700% כסף)' }
       ];
 
       const MAX_BP_TIER = 30;
@@ -2805,7 +2867,7 @@
           </svg>
         `;
 
-        const speedPct = Math.min(100, Math.round((car.maxKmh / 640) * 100));
+        const speedPct = Math.min(100, Math.round((car.maxKmh / 680) * 100));
         const accelPct = Math.min(100, Math.round((car.accel / 13) * 100));
         const handPct = Math.min(100, Math.round((car.handling / 25) * 100));
 
