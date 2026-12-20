@@ -2440,17 +2440,51 @@
           });
           scene.add(exteriorCarMesh);
 
-          /* מודל רכב תלת־ממדי אמיתי (Ferrari 458 Italia by vicent091036, CC BY 4.0, דרך דוגמאות three.js).
-             אם הטעינה נכשלת, הרכב הבנוי מקופסאות נשאר כגיבוי. */
+          /* מודלי רכב תלת־ממדיים אמיתיים לפי מהירות הרכב בגראז' (קרדיטים ב-CREDITS.md).
+             ככל שהרכב מהיר יותר המודל שטוח וקיצוני יותר, וכל רכב מקבל גם כיווץ גובה משלו.
+             אם טעינה נכשלת, הרכב הבנוי מקופסאות נשאר כגיבוי. */
           window.__apexRealCarLoaded = false;
+          window.__apexCarModels = {};
+          window.__apexCarBodyMats = [];
+          const APEX_MODEL_DEFS = {
+            sport: { url: 'https://threejs.org/examples/models/gltf/ferrari.glb', rotY: 0, z: -0.17 },
+            gt: { url: 'models/v12-gt.glb.b64', b64: true, rotY: Math.PI, z: 0 },
+            flat: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0 }
+          };
+          window.__apexModelForCar = function() {
+            const kmh = (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().maxKmh) || 260;
+            return kmh >= 580 ? 'flat' : (kmh >= 400 ? 'gt' : 'sport');
+          };
+          window.__apexRefreshCarModel = function() {
+            const want = window.__apexModelForCar();
+            let any = false;
+            Object.keys(window.__apexCarModels).forEach(k => {
+              const m = window.__apexCarModels[k];
+              m.visible = (k === want);
+              if (m.visible) any = true;
+            });
+            if (any) {
+              window.__apexRealCarLoaded = true;
+              exteriorCarMesh.children.forEach(ch => {
+                if (ch !== shadowMesh && !Object.values(window.__apexCarModels).includes(ch)) ch.visible = false;
+              });
+              const kmh = (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().maxKmh) || 260;
+              const squash = Math.max(0.78, 1.04 - kmh / 2200);
+              const cur = window.__apexCarModels[want];
+              if (cur) cur.scale.set(1, squash, 1);
+              window.__apexCarBodyMats.forEach(m => { try { m.color.set(getActiveSkin().hood); } catch (e) {} });
+            }
+          };
           try {
             const dracoLoader = new THREE.DRACOLoader();
             dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
             const gltfLoader = new THREE.GLTFLoader();
             gltfLoader.setDRACOLoader(dracoLoader);
-            gltfLoader.load('https://threejs.org/examples/models/gltf/ferrari.glb', gltf => {
+            const addModel = (key, gltf) => {
+              const def = APEX_MODEL_DEFS[key];
               const car = gltf.scene;
-              car.position.set(0, 0, -0.17);
+              car.rotation.y = def.rotY;
+              car.position.set(0, 0, def.z);
               car.traverse(obj => {
                 if (obj.isMesh) {
                   obj.castShadow = false;
@@ -2458,20 +2492,33 @@
                   const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
                   mats.forEach(m => {
                     if (!m) return;
-                    if (m.name === 'Body_Color') {
-                      m.color.set(getActiveSkin().hood);
+                    if (m.name === 'Body_Color' || /body|paint/i.test(m.name || '')) {
                       m.metalness = 0.85;
                       m.roughness = 0.25;
-                      window.__apexCarBodyMat = m;
+                      if (!window.__apexCarBodyMats.includes(m)) window.__apexCarBodyMats.push(m);
                     }
-                    if (m.name === 'Glass_Gray') { m.transparent = true; m.opacity = 0.65; m.metalness = 0.9; m.roughness = 0.08; }
+                    if (m.name === 'Glass_Gray') { m.transparent = true; m.opacity = 0.65; }
                   });
                 }
               });
-              exteriorCarMesh.children.forEach(ch => { if (ch !== shadowMesh) ch.visible = false; });
+              car.visible = false;
               exteriorCarMesh.add(car);
-              window.__apexRealCarLoaded = true;
-            }, undefined, () => { /* נשארים עם רכב הקופסאות */ });
+              window.__apexCarModels[key] = car;
+              window.__apexRefreshCarModel();
+            };
+            Object.keys(APEX_MODEL_DEFS).forEach(key => {
+              const def = APEX_MODEL_DEFS[key];
+              if (def.b64) {
+                fetch(def.url).then(r => r.text()).then(txt => {
+                  const bin = atob(txt.trim());
+                  const bytes = new Uint8Array(bin.length);
+                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  gltfLoader.parse(bytes.buffer, '', gltf => addModel(key, gltf), () => {});
+                }).catch(() => {});
+              } else {
+                gltfLoader.load(def.url, gltf => addModel(key, gltf), undefined, () => {});
+              }
+            });
           } catch (e) { /* נשארים עם רכב הקופסאות */ }
 
           hoodMesh = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 1.35), matHood);
@@ -2641,7 +2688,7 @@
         matHood.color.set(skin.hood);
         matTrim.color.set(skin.trim);
         if (extBodyMat) extBodyMat.color.set(skin.hood);
-        if (window.__apexCarBodyMat) window.__apexCarBodyMat.color.set(skin.hood);
+        if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
         if (extTrimMat) extTrimMat.color.set(skin.trim);
         if (exteriorCarMesh) {
           const isExotic = saveData.equippedCar === 'ROSSO_TAURUS_V12';
