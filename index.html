@@ -1637,28 +1637,35 @@
           return this.muted;
         }
         playClick() {
-          if (this.muted || !this.ctx) return;
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          if (this.ctx.state === 'suspended') this.ctx.resume();
           const now = this.ctx.currentTime;
-          /* קליק מספק: פופ נמוך + צלצול קצר למעלה */
-          const pop = this.ctx.createOscillator();
-          const popGain = this.ctx.createGain();
-          pop.type = 'sine';
-          pop.frequency.setValueAtTime(520, now);
-          pop.frequency.exponentialRampToValueAtTime(180, now + 0.07);
-          popGain.gain.setValueAtTime(0.22, now);
-          popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-          pop.connect(popGain); popGain.connect(this.ctx.destination);
-          pop.start(now); pop.stop(now + 0.1);
-          const ding = this.ctx.createOscillator();
-          const dingGain = this.ctx.createGain();
-          ding.type = 'triangle';
-          ding.frequency.setValueAtTime(1180, now + 0.015);
-          ding.frequency.exponentialRampToValueAtTime(1560, now + 0.06);
-          dingGain.gain.setValueAtTime(0.0001, now);
-          dingGain.gain.exponentialRampToValueAtTime(0.09, now + 0.025);
-          dingGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-          ding.connect(dingGain); dingGain.connect(this.ctx.destination);
-          ding.start(now); ding.stop(now + 0.13);
+          const out = this.sfxGainNode || this.ctx.destination;
+          /* סאונד קרימי: טוק רך וחם, בלי צלצול */
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(210, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.09);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(0.35, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.value = 900;
+          osc.connect(lp); lp.connect(g); g.connect(out);
+          osc.start(now); osc.stop(now + 0.16);
+          /* נשיפת אוויר רכה מעל */
+          const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.05), this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = 0.7;
+          const ng = this.ctx.createGain(); ng.gain.value = 0.06;
+          src.connect(bp); bp.connect(ng); ng.connect(out);
+          src.start(now);
         }
         playHorn() {
           if (this.muted || !this.ctx) return;
