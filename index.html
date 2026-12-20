@@ -190,7 +190,6 @@
         <button type="button" id="loginCodeSubmit" class="btn-race cut-corner-sm w-full py-3.5 bg-[#ff4d00] hover:bg-[#ff5f1a] text-white font-black text-lg border-b-4 border-[#9a2d00]">אמת וכניסה 🏁</button>
         <div class="flex items-center justify-between mt-3">
           <button type="button" id="loginCodeResend" class="text-xs font-bold text-zinc-400 hover:text-[#e6ff00]">שלח קוד חדש</button>
-          <button type="button" id="loginCodeSkip" class="text-xs font-bold text-zinc-500 hover:text-zinc-300">אאמת אחר כך</button>
         </div>
       </div>
 
@@ -1118,13 +1117,6 @@
             : 'text-rose-400 bg-rose-500/10 border-rose-500/40');
         } catch (e) { errBox.textContent = 'לא הצלחנו לשלוח קוד. נסה שוב.'; errBox.classList.remove('hidden'); }
       });
-      document.getElementById('loginCodeSkip').addEventListener('click', () => {
-        const user = pendingCodeUser;
-        pendingCodeUser = null;
-        hideCodeView();
-        if (user) finishUser(user);
-      });
-
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const username = usernameInput.value.trim();
