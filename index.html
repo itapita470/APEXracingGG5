@@ -1935,6 +1935,7 @@
       let roadChunks = [], poleMeshes = [], sceneryMeshes = [], speedLineMeshes = [];
       let cockpitRig, exteriorCarMesh, hoodMesh, hoodStripeMesh, rpmBarMesh, steeringWheel;
       let policeMesh = null, policeBeaconRed = null, policeBeaconBlue = null;
+      let showroomMesh = null;
 
       function checkWebGLAvailable() {
         try {
@@ -2516,6 +2517,72 @@
           policeBeaconBlue = policeAssets.blueBar;
           policeMesh.visible = false;
           scene.add(policeMesh);
+
+          /* מחסן/מוסך תצוגה ללובי — הרכב מסתובב על במה, לא על הכביש */
+          showroomMesh = new THREE.Group();
+          const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.35, metalness: 0.4 });
+          const floor = new THREE.Mesh(new THREE.BoxGeometry(30, 0.2, 30), floorMat);
+          floor.position.set(0, -0.1, -0.8);
+          showroomMesh.add(floor);
+          const platform = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.4, 3.6, 0.22, 40),
+            new THREE.MeshStandardMaterial({ color: 0x262b36, roughness: 0.25, metalness: 0.7 })
+          );
+          platform.position.set(0, 0.11, -0.8);
+          showroomMesh.add(platform);
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(3.45, 0.05, 8, 48),
+            new THREE.MeshBasicMaterial({ color: 0xe6ff00 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(0, 0.24, -0.8);
+          showroomMesh.add(ring);
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0x232833, roughness: 0.9 });
+          const backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 9, 0.4), wallMat);
+          backWall.position.set(0, 4.5, -9);
+          showroomMesh.add(backWall);
+          [-1, 1].forEach(side => {
+            const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 24), wallMat);
+            sideWall.position.set(side * 10, 4.5, -0.8);
+            showroomMesh.add(sideWall);
+            const neon = new THREE.Mesh(
+              new THREE.BoxGeometry(0.12, 0.12, 16),
+              new THREE.MeshBasicMaterial({ color: side < 0 ? 0xff4d00 : 0x00d2ff })
+            );
+            neon.position.set(side * 9.7, 5.6, -0.8);
+            showroomMesh.add(neon);
+            const cabinet = new THREE.Mesh(
+              new THREE.BoxGeometry(1.2, 2.2, 3.2),
+              new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5, metalness: 0.4 })
+            );
+            cabinet.position.set(side * 8.6, 1.1, -6.5);
+            showroomMesh.add(cabinet);
+            for (let i = 0; i < 3; i++) {
+              const tire = new THREE.Mesh(
+                new THREE.TorusGeometry(0.55, 0.24, 10, 24),
+                new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.95 })
+              );
+              tire.rotation.x = Math.PI / 2;
+              tire.position.set(side * 8.4, 0.28 + i * 0.5, 3.6);
+              showroomMesh.add(tire);
+            }
+          });
+          for (let i = -1; i <= 1; i++) {
+            const lightBar = new THREE.Mesh(
+              new THREE.BoxGeometry(5.5, 0.1, 0.5),
+              new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            lightBar.position.set(i * 4.2, 7.6, -0.8);
+            showroomMesh.add(lightBar);
+          }
+          const sign = new THREE.Mesh(
+            new THREE.BoxGeometry(7, 0.9, 0.15),
+            new THREE.MeshBasicMaterial({ color: 0xff4d00 })
+          );
+          sign.position.set(0, 6.4, -8.7);
+          showroomMesh.add(sign);
+          showroomMesh.visible = false;
+          scene.add(showroomMesh);
         } catch (err) {
           console.error = origErr;
           console.warn = origWarn;
@@ -4072,10 +4139,20 @@
           }
 
           if (state.screen === 'MENU') {
+            /* לובי = מחסן תצוגה: מסתירים כביש, תנועה ונוף */
+            roadChunks.forEach(m => { m.visible = false; });
+            poleMeshes.forEach(m => { m.visible = false; });
+            sceneryMeshes.forEach(m => { m.visible = false; });
+            speedLineMeshes.forEach(m => { m.visible = false; });
+            state.traffic.forEach(t => { if (t.mesh) t.mesh.visible = false; });
+            state.trafficLights.forEach(tl => { if (tl.mesh) tl.mesh.visible = false; });
+            if (policeMesh) policeMesh.visible = false;
+            if (showroomMesh) showroomMesh.visible = true;
+            if (scene) { scene.background = new THREE.Color(0x0b0e14); scene.fog = null; }
             if (cockpitRig) cockpitRig.visible = false;
             if (exteriorCarMesh) {
               exteriorCarMesh.visible = true;
-              exteriorCarMesh.position.set(0, 0, -0.8);
+              exteriorCarMesh.position.set(0, 0.22, -0.8);
               exteriorCarMesh.rotation.z = 0;
               exteriorCarMesh.rotation.x = 0;
               exteriorCarMesh.rotation.y = performance.now() * 0.00055;
@@ -4087,6 +4164,18 @@
             camera.lookAt(0, 0.72, -0.8);
             renderer.render(scene, camera);
             return;
+          }
+
+          /* מחוץ ללובי: מחזירים את עולם הכביש ומסתירים את המחסן */
+          if (showroomMesh && showroomMesh.visible) {
+            showroomMesh.visible = false;
+            roadChunks.forEach(m => { m.visible = true; });
+            poleMeshes.forEach(m => { m.visible = true; });
+            sceneryMeshes.forEach(m => { m.visible = true; });
+            speedLineMeshes.forEach(m => { m.visible = true; });
+            state.traffic.forEach(t => { if (t.mesh) t.mesh.visible = true; });
+            state.trafficLights.forEach(tl => { if (tl.mesh) tl.mesh.visible = true; });
+            applyMapTheme();
           }
 
           if (state.cameraMode === 'POV') {
