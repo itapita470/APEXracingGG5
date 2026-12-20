@@ -3200,6 +3200,22 @@
           window.__apexFuelPerson.add(hose);
           window.__apexFuelPerson.visible = false;
           scene.add(window.__apexFuelPerson);
+          /* ידית תדלוק בתוך חור הדלק, נראית במבט האדם */
+          window.__apexNozzle = new THREE.Group();
+          const nozzleBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.13),
+            new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 }));
+          nozzleBody.rotation.z = 0.6;
+          const nozzleTip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.34, 8),
+            new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.85, roughness: 0.3 }));
+          nozzleTip.rotation.z = 1.15;
+          nozzleTip.position.set(-0.14, 0.1, 0);
+          const fillerHole = new THREE.Mesh(new THREE.CircleGeometry(0.085, 16),
+            new THREE.MeshBasicMaterial({ color: 0x050505 }));
+          fillerHole.rotation.y = Math.PI / 2;
+          fillerHole.position.set(-0.3, 0.16, 0);
+          window.__apexNozzle.add(nozzleBody, nozzleTip, fillerHole);
+          window.__apexNozzle.visible = false;
+          scene.add(window.__apexNozzle);
           window.__apexSkidIdx = 0;
           window.__apexSkidTimer = 0;
         } catch (err) {
@@ -4461,13 +4477,14 @@
               state.gasStationCooldown = 360 + Math.random() * 140;
               if (hudGasStationPill) hudGasStationPill.classList.remove('hidden');
             }
+            window.__apexAtGasStation = false;
             for (let i = state.gasStations.length - 1; i >= 0; i--) {
               const gs = state.gasStations[i];
               gs.z += forwardStep;
               if (gs.mesh) gs.mesh.position.z = gs.z;
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
               const atStation = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
-              window.__apexAtGasStation = atStation;
+              if (atStation) window.__apexAtGasStation = true;
               const fuelBtn = document.getElementById('btnFuelExit');
               if (fuelBtn) {
                 fuelBtn.classList.toggle('hidden', !atStation);
@@ -4653,7 +4670,13 @@
           for (let i = state.traffic.length - 1; i >= 0; i--) {
             const t = state.traffic[i];
             const relSpeed = p.speed - t.speed;
-            t.z += relSpeed * dt;
+            /* מכוניות עוצרות באדום */
+            let effSpeed = t.speed;
+            if (isRealistic) {
+              const redAhead = state.trafficLights.find(tl => tl.phase === 'RED' && tl.z < t.z && t.z - tl.z < 16);
+              if (redAhead) effSpeed = Math.max(0, t.speed * Math.max(0, (t.z - redAhead.z - 6) / 10));
+            }
+            t.z += (p.speed - effSpeed) * dt;
 
             if (t.z < -45 && t.lane === t.targetLane) {
               t.laneChangeTimer -= dt;
@@ -4904,9 +4927,14 @@
             }
             camera.fov = 68;
             camera.updateProjectionMatrix();
-            camera.position.set(p.x + 1.55, 1.62, 0.75);
-            camera.lookAt(p.x, 0.75, -0.3);
+            camera.position.set(p.x + 1.35, 1.55, 1.05);
+            camera.lookAt(p.x + 0.72, 0.82, 0.55);
+            if (window.__apexNozzle) {
+              window.__apexNozzle.visible = true;
+              window.__apexNozzle.position.set(p.x + 1.02, 0.78, 0.55);
+            }
           } else if (state.cameraMode === 'POV') {
+            if (window.__apexNozzle) window.__apexNozzle.visible = false;
             if (cockpitRig) {
               cockpitRig.visible = true;
               cockpitRig.position.set(p.x + shakeX, p.pitchAngle * 0.35 + shakeY, 0);
