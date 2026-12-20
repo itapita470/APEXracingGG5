@@ -217,6 +217,15 @@
       button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
       body { padding-bottom: env(safe-area-inset-bottom); }
     }
+    @media (orientation: portrait) {
+      #touchControls { padding: 8px !important; gap: 4px !important; }
+      #touchControls .cluster-bezel { transform: scale(0.72); transform-origin: bottom center; margin: 0 -34px; }
+      #btnLeft, #btnRight { width: 56px !important; height: 56px !important; }
+      #btnBoost { width: 54px !important; height: 104px !important; }
+      #btnBrake { width: 70px !important; height: 64px !important; }
+      #btnHorn { width: 42px !important; height: 50px !important; }
+      #startScreen .pointer-events-auto.w-full { flex-wrap: wrap; }
+    }
     @media (max-height: 500px) and (orientation: landscape) {
       #btnBoost { height: 92px !important; }
       #btnBrake { height: 60px !important; }
@@ -2192,6 +2201,7 @@
           try {
             if (navigator.share) await navigator.share({ title: 'APEX CUTTER', text, url: link });
             else { await navigator.clipboard.writeText(text); alert('הקישור הועתק! שלח אותו לחבר 🎁'); }
+            if (navigator.share) alert('הקישור מוכן לשיתוף 🎁');
           } catch (e) {}
         });
         try {
@@ -5133,13 +5143,14 @@
         }
 
         const rawKey = (e.key || '').toLowerCase();
+        if (e.code === 'KeyF' || rawKey === 'f') {
+          if (window.__apexAtGasStation || window.__apexOutOfCar) {
+            window.__apexOutOfCar = !window.__apexOutOfCar;
+          }
+          return;
+        }
         if (e.code === 'KeyC' || rawKey === 'c' || rawKey === 'ב') {
           e.preventDefault();
-          if (code === 'KeyF' || k === 'f') {
-            if (window.__apexAtGasStation || window.__apexOutOfCar) {
-              window.__apexOutOfCar = !window.__apexOutOfCar;
-            }
-          }
           const modes = ['POV', 'CHASE', 'HOOD', 'TOP'];
           const nextIdx = (modes.indexOf(state.cameraMode) + 1) % modes.length;
           state.cameraMode = modes[nextIdx];
