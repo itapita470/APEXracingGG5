@@ -394,6 +394,7 @@
 
   <!-- פלאש מצלמת מהירות -->
   <div id="speedCamFlash" class="hidden fixed inset-0 z-40 bg-white/80 pointer-events-none"></div>
+  <div id="hornCooldown" class="hidden fixed left-1/2 top-[22%] -translate-x-1/2 z-40 pointer-events-none bg-zinc-950/90 border border-amber-400 text-amber-300 font-black text-sm px-4 py-2" style="border-radius:14px;">📯 הצופר בטעינה...</div>
   <div id="crashFlash" class="hidden fixed inset-0 z-40 pointer-events-none" style="background:radial-gradient(circle, rgba(255,60,0,0.15) 0%, rgba(180,0,0,0.55) 100%);"></div>
 
   <!-- פקדי מגע ולוח שעונים תחתון בזמן נהיגה -->
@@ -2088,8 +2089,22 @@
         return MAPS[saveData.selectedMap] || MAPS.CITY;
       }
 
+      let lastHonkAt = 0;
       function honkHorn() {
         if (state.screen !== 'PLAYING') return;
+        const nowMs = performance.now();
+        const waitMs = 3000 - (nowMs - lastHonkAt);
+        if (waitMs > 0) {
+          const toast = document.getElementById('hornCooldown');
+          if (toast) {
+            toast.textContent = `📯 Cooldown! הצופר מוכן בעוד ${(waitMs / 1000).toFixed(1)} שניות`;
+            toast.classList.remove('hidden');
+            clearTimeout(window.__hornToastTimer);
+            window.__hornToastTimer = setTimeout(() => toast.classList.add('hidden'), Math.min(waitMs, 1200));
+          }
+          return;
+        }
+        lastHonkAt = nowMs;
         sound.init();
         sound.playHorn();
         state.drivingIdleTimer = 0;
@@ -4663,11 +4678,11 @@
           }
 
           if (window.__apexSkids) {
-            const skidStep = state.screen === 'PLAYING' ? state.player.speed * dt : 0;
+            const skidStep = state.screen === 'PLAYING' ? state.player.speed * 0.016 : 0;
             window.__apexSkids.forEach(skid => {
               if (!skid.visible) return;
               skid.position.z += skidStep;
-              skid.material.opacity -= dt * 0.05;
+              skid.material.opacity -= 0.016 * 0.05;
               if (skid.position.z > 26 || skid.material.opacity <= 0) skid.visible = false;
             });
           }
