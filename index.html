@@ -237,6 +237,8 @@
     /* עיצוב מוסך חדש */
     #garageScreen { background: radial-gradient(circle at 50% 30%, rgba(16,185,129,0.25), rgba(0,0,0,0.92) 70%) !important; }
     #garageScreen .carbon-panel { border: 2px solid #10b981; border-radius: 24px; box-shadow: 0 0 60px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.2); background: linear-gradient(165deg, #12241c, #0a0f14 60%); }
+    #battlePassScreen .carbon-panel { max-height: 92vh; overflow-y: auto; }
+    #bpTiersGrid { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
     #garageScreen h2 { background: linear-gradient(90deg,#34d399,#e6ff00); -webkit-background-clip: text; background-clip: text; color: transparent; }
     /* מסך התחברות — תוספת בלבד, בלי שינוי בעיצוב המשחק */
     #loginScreen { touch-action: auto; }
@@ -2131,6 +2133,30 @@
           renderShop();
           alert('🎁 קיבלת $500! חזור מחר לעוד');
         });
+      })();
+
+
+      /* גרירה לסיבוב הרכב במוסך ובלובי */
+      window.__apexCarDragAngle = 0;
+      (function initCarDrag() {
+        let dragging = false, lastX = 0;
+        document.addEventListener('pointerdown', e => {
+          if (e.target.closest('#garageCarsGrid .car-turntable-spin') || (state.screen === 'MENU' && !e.target.closest('button, input, #startScreen .pointer-events-auto'))) {
+            dragging = true; lastX = e.clientX;
+          }
+        });
+        document.addEventListener('pointermove', e => {
+          if (!dragging) return;
+          const dx = e.clientX - lastX;
+          lastX = e.clientX;
+          window.__apexCarDragAngle += dx * 0.012;
+          const preview = document.querySelector('#garageCarsGrid .car-turntable-spin');
+          if (preview) {
+            preview.style.animation = 'none';
+            preview.style.transform = `perspective(700px) rotateY(${window.__apexCarDragAngle}rad)`;
+          }
+        });
+        document.addEventListener('pointerup', () => { dragging = false; });
       })();
 
       function persistSave() {
@@ -5023,7 +5049,7 @@
               exteriorCarMesh.position.set(0, 0.22, -0.8);
               exteriorCarMesh.rotation.z = 0;
               exteriorCarMesh.rotation.x = 0;
-              exteriorCarMesh.rotation.y = performance.now() * 0.00055;
+              exteriorCarMesh.rotation.y = performance.now() * 0.00055 + (window.__apexCarDragAngle || 0);
             }
             const angle = performance.now() * 0.00035;
             camera.fov = 52;
