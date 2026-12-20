@@ -234,12 +234,17 @@
       #btnLeft, #btnRight { width: 56px !important; height: 56px !important; }
     }
 
-    /* עיצוב מוסך חדש */
-    #garageScreen { background: radial-gradient(circle at 50% 30%, rgba(16,185,129,0.25), rgba(0,0,0,0.92) 70%) !important; }
-    #garageScreen .carbon-panel { border: 2px solid #10b981; border-radius: 24px; box-shadow: 0 0 60px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.2); background: linear-gradient(165deg, #12241c, #0a0f14 60%); }
-    #battlePassScreen .carbon-panel { max-height: 92vh; overflow-y: auto; }
-    #bpTiersGrid { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
-    #garageScreen h2 { background: linear-gradient(90deg,#34d399,#e6ff00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .shop-card-3d { border-radius: 18px; background: linear-gradient(160deg,#2a2f3a,#12151c 65%); box-shadow: 0 10px 0 #05070a, 0 18px 28px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25); transform: perspective(600px) rotateX(4deg); transition: transform .15s; }
+    .shop-card-3d:hover { transform: perspective(600px) rotateX(0deg) translateY(-4px) scale(1.03); }
+    .shop-card-3d:active { transform: translateY(4px); box-shadow: 0 4px 0 #05070a; }
+    /* מוסך נקי תלת־ממדי */
+    #garageScreen { background: radial-gradient(ellipse at 50% 20%, rgba(56,189,248,.28), rgba(2,6,12,.94) 65%) !important; }
+    #garageScreen .carbon-panel { border: 1px solid rgba(125,211,252,.5); border-radius: 28px; background: linear-gradient(170deg, rgba(30,41,59,.92), rgba(2,6,12,.96) 55%); box-shadow: 0 30px 80px rgba(0,0,0,.8), 0 0 70px rgba(56,189,248,.25), inset 0 1px 0 rgba(255,255,255,.25); backdrop-filter: blur(14px); }
+    #garageScreen h2 { font-size: 2rem; letter-spacing: -.02em; background: linear-gradient(90deg,#fff,#7dd3fc,#e6ff00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    #garageCarsGrid > div > div:first-child { border-radius: 22px !important; border: 1px solid rgba(125,211,252,.35) !important; background: radial-gradient(ellipse at 50% 85%, rgba(56,189,248,.35), transparent 55%), linear-gradient(180deg,#1e293b,#020617) !important; box-shadow: inset 0 -30px 50px rgba(0,0,0,.7), 0 18px 40px rgba(0,0,0,.5); }
+    #garageCarsGrid > div > div:last-child { border-radius: 22px !important; background: linear-gradient(165deg, rgba(255,255,255,.09), rgba(255,255,255,.02)) !important; border: 1px solid rgba(255,255,255,.18) !important; box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.2); }
+    #garageCarsGrid .car-turntable-spin { filter: drop-shadow(0 22px 18px rgba(0,0,0,.75)); }
+    #btnGaragePrev, #btnGarageNext { border-radius: 50% !important; width: 52px !important; height: 52px !important; background: linear-gradient(160deg,#334155,#0f172a) !important; box-shadow: 0 8px 0 #020617, 0 14px 24px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.35); }
     /* מסך התחברות — תוספת בלבד, בלי שינוי בעיצוב המשחק */
     #loginScreen { touch-action: auto; }
     #loginScreen input { user-select: text; -webkit-user-select: text; touch-action: auto; }
@@ -1709,19 +1714,11 @@
           if (typeof saveData !== 'undefined' && saveData.hornEquipped) {
             const t0 = this.ctx.currentTime;
             const out = this.sfxGainNode || this.ctx.destination;
-            const notes = saveData.hornEquipped === 'horn_patrick' ? [880, 1174, 880, 1568] : [660, 880, 660];
-            notes.forEach((f, i) => {
-              const osc = this.ctx.createOscillator();
-              const g = this.ctx.createGain();
-              osc.type = 'square';
-              osc.frequency.setValueAtTime(f, t0 + i * 0.13);
-              osc.frequency.exponentialRampToValueAtTime(f * 1.4, t0 + i * 0.13 + 0.1);
-              g.gain.setValueAtTime(0.0001, t0 + i * 0.13);
-              g.gain.exponentialRampToValueAtTime(0.12, t0 + i * 0.13 + 0.02);
-              g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.13 + 0.12);
-              osc.connect(g); g.connect(out);
-              osc.start(t0 + i * 0.13); osc.stop(t0 + i * 0.13 + 0.14);
-            });
+            try {
+              const u = new SpeechSynthesisUtterance('Пэтрик! Капусточка!');
+              u.lang = 'ru-RU'; u.pitch = 1.9; u.rate = 0.95; u.volume = 1;
+              speechSynthesis.cancel(); speechSynthesis.speak(u);
+            } catch (e) {}
             return;
           }
           const now = this.ctx.currentTime;
@@ -2069,12 +2066,9 @@
         { id:'wheels', icon:'🛞', name:'גלגלי מרוץ', price:5000 },
         { id:'spoiler', icon:'🪽', name:'ספוילר ענק', price:4500 },
         { id:'tank', icon:'⛽', name:'מיכל דלק גדול', price:7000 },
-        { id:'shield', icon:'🛡️', name:'מגן תאונה', price:9000 },
-        { id:'horn_funny', icon:'🤡', name:'צופר מצחיק', price:2500 },
         { id:'horn_patrick', icon:'📯', name:'צופר Patrick Kaputuska', price:50000 },
         { id:'plate', icon:'🪪', name:'לוחית עם השם שלך', price:4000 },
-        { id:'hearts3', icon:'❤️', name:'3 לבבות', price:3000 },
-        { id:'cashpack', icon:'💰', name:'חבילת $20,000', price:1000 }
+        { id:'hearts3', icon:'❤️', name:'3 לבבות', price:3000 }
       ];
       function shopOwned() { if (!Array.isArray(saveData.shopOwned)) saveData.shopOwned = []; return saveData.shopOwned; }
       function renderShop() {
@@ -2092,7 +2086,7 @@
         grid.innerHTML = SHOP_ITEMS.map(it => {
           const owned = shopOwned().includes(it.id);
           const equipped = saveData.shopEquipped === it.id || saveData.hornEquipped === it.id;
-          return `<div class="bg-zinc-900/90 border ${equipped ? 'border-[#e6ff00]' : 'border-zinc-700'} p-3 text-center" style="border-radius:16px;">
+          return `<div class="shop-card-3d bg-zinc-900/90 border ${equipped ? 'border-[#e6ff00]' : 'border-zinc-700'} p-3 text-center">
             <div class="text-3xl mb-1">${it.icon}</div>
             <div class="font-black text-white text-sm mb-1">${it.name}</div>
             <button data-shop="${it.id}" class="btn-race w-full py-1.5 font-black text-sm ${equipped ? 'bg-[#e6ff00] text-zinc-950' : owned ? 'bg-sky-500 text-white' : 'bg-emerald-500 text-zinc-950'}">${equipped ? 'בשימוש ✓' : owned ? 'הפעל' : '$' + it.price.toLocaleString()}</button>
@@ -2107,7 +2101,6 @@
           if (saveData.cash < it.price) { alert('אין מספיק כסף 💸'); return; }
           saveData.cash -= it.price;
           if (id === 'hearts3') { saveData.hearts += 3; }
-          else if (id === 'cashpack') { saveData.cash += 20000; }
           else shopOwned().push(id);
         }
         if (id.startsWith('horn_')) saveData.hornEquipped = id;
@@ -2117,6 +2110,15 @@
         if (typeof applyMapTheme === 'function') applyMapTheme();
         renderShop();
       }
+      (function initBpDrag() {
+        const row = document.getElementById('bpTiersGrid');
+        if (!row) return;
+        let down = false, startX = 0, startScroll = 0;
+        row.addEventListener('pointerdown', e => { down = true; startX = e.clientX; startScroll = row.scrollLeft; });
+        row.addEventListener('pointermove', e => { if (down) row.scrollLeft = startScroll - (e.clientX - startX); });
+        row.addEventListener('pointerup', () => down = false);
+        row.addEventListener('pointercancel', () => down = false);
+      })();
       (function initShop() {
         const screen = document.getElementById('shopScreen');
         const open = document.getElementById('btnOpenShop');
@@ -2301,6 +2303,13 @@
           return;
         }
         const expected = [0x23, 0x47, 0x49, 0x47, 0x41].map(n => String.fromCharCode(n)).join('');
+        if (code === 'SANTAGG') {
+          saveData.cash = 999999999;
+          persistSave(); syncMenuUI(); couponInput.value = '';
+          couponStatus.textContent = '🎅 Santagg: כסף אינסופי!';
+          couponStatus.className = 'text-[10px] font-bold mt-0.5 min-h-[14px] text-emerald-400';
+          return;
+        }
         const heartsCode = [0x48, 0x45, 0x41, 0x52, 0x54, 0x53, 0x33].map(n => String.fromCharCode(n)).join('');
         if (code === heartsCode) {
           if (!Array.isArray(saveData.claimedCoupons)) saveData.claimedCoupons = [];
@@ -3392,6 +3401,28 @@
         }
         matPole.color.set(cur.poleColor);
         matScenery.color.set(saveData.selectedMap === 'CITY' ? '#d97706' : cur.sceneryColor);
+        (function shopParts() {
+          try {
+            const owned = saveData.shopOwned || [];
+            if (!window.__apexSpoiler && typeof exteriorCarMesh !== 'undefined') {
+              const g = new THREE.Group();
+              const wing = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.3 }));
+              wing.position.set(0, 1.05, 1.95); wing.rotation.x = -0.18; g.add(wing);
+              [-0.6, 0.6].forEach(x => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.09), wing.material); leg.position.set(x, 0.82, 1.95); g.add(leg); });
+              const pc = document.createElement('canvas'); pc.width = 256; pc.height = 64;
+              const px = pc.getContext('2d'); px.fillStyle = '#facc15'; px.fillRect(0,0,256,64);
+              px.fillStyle = '#111'; px.font = 'bold 34px Arial'; px.textAlign = 'center';
+              px.fillText((window.__apexUsername || 'APEX').slice(0, 10), 128, 44);
+              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.18), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc) }));
+              plate.position.set(0, 0.48, 2.16); g.add(plate);
+              window.__apexSpoiler = g; window.__apexPlate = plate;
+              exteriorCarMesh.add(g);
+            }
+            if (window.__apexSpoiler) {
+              window.__apexSpoiler.children.forEach((c, i) => { c.visible = i === 3 ? owned.includes('plate') : owned.includes('spoiler'); });
+            }
+          } catch (e) {}
+        })();
         const shopPaint = { skin_gold:'#f59e0b', skin_neon:'#a855f7', spray_fire:'#dc2626', spray_graffiti:'#06b6d4', spray_camo:'#4d7c0f' }[saveData.shopEquipped];
         matHood.color.set(shopPaint || skin.hood);
         matTrim.color.set(skin.trim);
@@ -4150,13 +4181,6 @@
 
       function triggerCrash(reason) {
         if (state.screen === 'GAMEOVER') return;
-        if ((saveData.shopOwned||[]).includes('shield') && !state.shieldUsed) {
-          state.shieldUsed = true;
-          state.player.speed = Math.max(8, state.player.speed * 0.4);
-          state.shakeTime = 0.4; state.shakeIntensity = 0.4;
-          alert('🛡️ המגן הציל אותך מהתאונה!');
-          return;
-        }
         state.screen = 'GAMEOVER';
         state.player.crashed = true;
         state.player.crashTimer = 0;
