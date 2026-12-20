@@ -394,6 +394,7 @@
 
   <!-- פלאש מצלמת מהירות -->
   <div id="speedCamFlash" class="hidden fixed inset-0 z-40 bg-white/80 pointer-events-none"></div>
+  <button id="btnFuelExit" class="hidden fixed left-1/2 bottom-[26%] -translate-x-1/2 z-40 btn-race bg-emerald-500 text-white font-black text-base px-5 py-3" style="border-radius:16px;">⛽ צא לתדלק [F]</button>
   <div id="hornCooldown" class="hidden fixed left-1/2 top-[22%] -translate-x-1/2 z-40 pointer-events-none bg-zinc-950/90 border border-amber-400 text-amber-300 font-black text-sm px-4 py-2" style="border-radius:14px;">📯 הצופר בטעינה...</div>
   <div id="crashFlash" class="hidden fixed inset-0 z-40 pointer-events-none" style="background:radial-gradient(circle, rgba(255,60,0,0.15) 0%, rgba(180,0,0,0.55) 100%);"></div>
 
@@ -4457,6 +4458,15 @@
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
               const atStation = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
               window.__apexAtGasStation = atStation;
+              const fuelBtn = document.getElementById('btnFuelExit');
+              if (fuelBtn) {
+                fuelBtn.classList.toggle('hidden', !atStation);
+                fuelBtn.textContent = window.__apexOutOfCar ? '🚗 חזור לרכב [F]' : '⛽ צא לתדלק [F]';
+                if (!fuelBtn.__bound) {
+                  fuelBtn.__bound = true;
+                  fuelBtn.addEventListener('click', () => { window.__apexOutOfCar = !window.__apexOutOfCar; });
+                }
+              }
               const refuelingNow = atStation && window.__apexOutOfCar;
               if (window.__apexFuelPerson) {
                 window.__apexFuelPerson.visible = refuelingNow;
