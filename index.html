@@ -224,7 +224,9 @@
       #btnBoost { width: 54px !important; height: 104px !important; }
       #btnBrake { width: 70px !important; height: 64px !important; }
       #btnHorn { width: 42px !important; height: 50px !important; }
-      #startScreen .pointer-events-auto.w-full { flex-wrap: wrap; }
+      #startScreen .pointer-events-auto.w-full { flex-wrap: wrap; row-gap: 6px; padding-right: 56px; }
+      #menuBpCard { min-width: 130px; }
+      #playerNameChip { max-width: 90px !important; }
     }
     @media (max-height: 500px) and (orientation: landscape) {
       #btnBoost { height: 92px !important; }
@@ -3469,14 +3471,16 @@
         const btnPrev = document.getElementById('btnGaragePrev');
         const btnNext = document.getElementById('btnGarageNext');
         if (btnPrev) {
-          btnPrev.addEventListener('click', () => {
+          btnPrev.addEventListener('pointerdown', e => { e.stopPropagation(); });
+          btnPrev.addEventListener('click', e => { e.stopPropagation();
             sound.init();
             garagePreviewIndex = (garagePreviewIndex - 1 + GARAGE_CARS.length) % GARAGE_CARS.length;
             renderGarageModal();
           });
         }
         if (btnNext) {
-          btnNext.addEventListener('click', () => {
+          btnNext.addEventListener('pointerdown', e => { e.stopPropagation(); });
+          btnNext.addEventListener('click', e => { e.stopPropagation();
             sound.init();
             garagePreviewIndex = (garagePreviewIndex + 1) % GARAGE_CARS.length;
             renderGarageModal();
