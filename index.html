@@ -174,6 +174,17 @@
       animation: turntablePulse 4.5s ease-in-out infinite;
     }
 
+    .keycap {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 44px; padding: 7px 4px 5px; border-radius: 9px;
+      background: linear-gradient(180deg, #3a4150, #1c2029);
+      border: 1px solid #4b5468; border-bottom: 4px solid #0b0d12;
+      color: #fff; font-weight: 900; font-size: 15px; line-height: 1;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .keycap small { font-size: 8.5px; font-weight: 800; color: #a5f3fc; margin-top: 3px; }
+    .keycap-main { background: linear-gradient(180deg, #ff8a3d, #e64a00); border-color: #ffb37a; }
+    .keycap-main small { color: #fff7ed; }
     /* דוושות מתכת ריאליסטיות */
     #btnBoost, #btnBrake {
       background:
@@ -704,6 +715,22 @@
     <div class="carbon-panel p-5 sm:p-7 max-w-md w-full max-h-[92vh] overflow-y-auto custom-scroll" style="border-radius:20px;">
       <h2 class="text-2xl font-black text-white mb-1">⚙️ הגדרות</h2>
       <p class="text-zinc-400 text-sm mb-4">איך משחקים ומה כל מקש עושה:</p>
+      <div dir="ltr" class="mb-4 bg-zinc-950/80 p-3" style="border-radius:16px;">
+        <div class="flex justify-center gap-1.5 mb-1.5">
+          <span class="keycap">Q<small>◀ איתות</small></span>
+          <span class="keycap keycap-main">W<small>גז</small></span>
+          <span class="keycap">E<small>איתות ▶</small></span>
+          <span class="keycap">C<small>מצלמה</small></span>
+          <span class="keycap">H<small>צופר</small></span>
+          <span class="keycap">P<small>השהיה</small></span>
+        </div>
+        <div class="flex justify-center gap-1.5">
+          <span class="keycap keycap-main">A<small>שמאלה</small></span>
+          <span class="keycap keycap-main">S<small>בלם</small></span>
+          <span class="keycap keycap-main">D<small>ימינה</small></span>
+          <span class="keycap">←</span><span class="keycap">↑</span><span class="keycap">↓</span><span class="keycap">→</span>
+        </div>
+      </div>
       <div class="flex flex-col gap-2 text-sm font-bold text-zinc-200">
         <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>גז</span><span dir="ltr">W / ↑ / דוושה ירוקה</span></div>
         <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>בלם</span><span dir="ltr">S / ↓ / דוושה אדומה</span></div>
@@ -872,12 +899,41 @@
               /* בזמן הרשמה לא מחליפים שמירה/מרעננים — זה קוטע את שליחת קוד האימות */
               if (window.__apexRegistering) return;
               const switched = await switchSaveToUser(user);
-              if (!switched) startProfileSync(user);
+              if (!switched) { startProfileSync(user); handleReferrals(user); }
             } else clearInterval(profileTimer);
           });
         } catch (e) { authStateResolve(null); }
       } else {
         authStateResolve(null);
+      }
+
+      /* הזמנות: חבר שנכנס מהקישור יוצר רשומת referral, המזמין מקבל $500,000 */
+      async function handleReferrals(user) {
+        if (!db || !user) return;
+        try {
+          const refUid = localStorage.getItem('apex_ref_inviter_uid');
+          if (refUid && refUid !== user.uid) {
+            await db.collection('referrals').doc(user.uid).set({
+              inviterUid: refUid, inviteeUid: user.uid, claimed: false,
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            localStorage.removeItem('apex_ref_inviter_uid');
+          }
+        } catch (e) {}
+        try {
+          const snap = await db.collection('referrals')
+            .where('inviterUid', '==', user.uid).where('claimed', '==', false).get();
+          if (!snap.empty && typeof saveData !== 'undefined' && saveData) {
+            let count = 0;
+            for (const doc of snap.docs) { await doc.ref.update({ claimed: true }); count++; }
+            if (count > 0) {
+              saveData.cash += 500000 * count;
+              persistSave();
+              if (typeof syncMenuUI === 'function') syncMenuUI();
+              setTimeout(() => alert('🎁 ' + count + ' חברים נכנסו מההזמנה שלך! קיבלת $' + (500000 * count).toLocaleString()), 800);
+            }
+          }
+        } catch (e) {}
       }
 
       function updatePlayerUI() {
@@ -2063,7 +2119,7 @@
       (function initInvite() {
         const btn = document.getElementById('btnInvite');
         if (btn) btn.addEventListener('click', async () => {
-          const name = (window.APEX_PLAYER && window.APEX_PLAYER.username) || 'player';
+          const name = (window.APEX_PLAYER && (window.APEX_PLAYER.uid || window.APEX_PLAYER.username)) || 'player';
           const link = location.origin + location.pathname + '?ref=' + encodeURIComponent(name);
           const text = 'בוא לשחק APEX CUTTER 🏎️ תקבל $500,000 מתנה: ' + link;
           try {
@@ -2076,6 +2132,7 @@
           if (ref && localStorage.getItem('apex_ref_claimed_v1') !== '1') {
             localStorage.setItem('apex_ref_claimed_v1', '1');
             localStorage.setItem('apex_ref_pending', ref);
+            if (ref.length > 15) localStorage.setItem('apex_ref_inviter_uid', ref);
           }
         } catch (e) {}
       })();
@@ -4022,7 +4079,9 @@
           let handlingMult = 1.0;
           if (hasBpPerk('HANDLING_1')) handlingMult *= 1.12;
           if (hasBpPerk('HANDLING_2')) handlingMult *= 1.15;
-          const maxLateralVel = activeCar.handling * handlingMult * 0.34;
+          /* אי אפשר לפנות בעמידה: ההיגוי מתחזק עם המהירות */
+          const steerSpeedFactor = speedKmh < 5 ? 0 : Math.min(1, (speedKmh - 5) / 55);
+          const maxLateralVel = activeCar.handling * handlingMult * 0.34 * steerSpeedFactor;
           const targetVx = steerInput * maxLateralVel;
           const steerResponsiveness = steerInput !== 0 ? 3.2 : 3.0;
           p.vx += (targetVx - p.vx) * Math.min(1, steerResponsiveness * dt);
@@ -4035,7 +4094,7 @@
           const brakeScreech = (state.input.brake && speedKmh > 25) ? Math.min(1, speedKmh / 140) * 0.85 : 0;
           sound.updateTireScreech(Math.max(turnScreech, brakeScreech), true);
 
-          const targetSteer = steerInput * 0.45;
+          const targetSteer = steerInput * 0.45 * Math.max(0.15, steerSpeedFactor);
           p.steerAngle += (targetSteer - p.steerAngle) * Math.min(1, 5.2 * dt);
           const targetRoll = -(p.vx / maxLateralVel) * 0.11;
           p.rollAngle += (targetRoll - p.rollAngle) * Math.min(1, 4.5 * dt);
