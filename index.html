@@ -588,10 +588,10 @@
 
         <div class="lg:col-span-2 flex flex-col justify-end">
           <div class="flex items-center gap-1">
-            <input id="couponInput" type="text" dir="ltr" placeholder="קופון..." class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] outline-none px-2 py-1.5 font-mono-tech text-[11px] text-white" />
-            <button id="btnInvite" class="btn-race px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px] shrink-0">הזמן חבר 🎁 $500K</button>
+            <input id="couponInput" type="text" dir="ltr" placeholder="קופון..." class="flex-1 min-w-0 bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] outline-none px-2 py-1.5 font-mono-tech text-[11px] text-white" />
             <button id="btnRedeemCoupon" class="btn-race px-2.5 py-1.5 bg-[#e6ff00] text-zinc-950 font-black text-[11px] shrink-0">הפעל</button>
           </div>
+          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button>
           <div id="couponStatus" class="text-[10px] font-bold mt-0.5 min-h-[14px] text-zinc-400 truncate"></div>
         </div>
       </div>
@@ -1511,13 +1511,13 @@
         updateTireScreech(intensity, isPlaying) {
           if (!this.ctx || !this.screechGain || !this.screechOsc) return;
           const now = this.ctx.currentTime;
-          if (this.muted || !isPlaying || intensity <= 0.05) {
+          if (this.muted || !isPlaying || intensity <= 0.02) {
             this.screechGain.gain.setTargetAtTime(0, now, 0.05);
             return;
           }
           const clamped = Math.min(1, intensity);
           this.screechOsc.frequency.setTargetAtTime(980 + clamped * 320, now, 0.04);
-          this.screechGain.gain.setTargetAtTime(clamped * 0.14, now, 0.04);
+          this.screechGain.gain.setTargetAtTime(clamped * 0.24, now, 0.04);
         }
         setupEngineHum() {
           if (!this.ctx) return;
@@ -1690,64 +1690,49 @@
         playCrash() {
           if (this.muted || !this.ctx) return;
           const now = this.ctx.currentTime;
-          const boomTime = now + 0.1;
-
-          const limiter = this.ctx.createDynamicsCompressor();
-          limiter.threshold.setValueAtTime(-6, boomTime);
-          limiter.knee.setValueAtTime(10, boomTime);
-          limiter.ratio.setValueAtTime(12, boomTime);
-          limiter.attack.setValueAtTime(0.002, boomTime);
-          limiter.release.setValueAtTime(0.25, boomTime);
-          limiter.connect(this.ctx.destination);
-
-          const boomOsc = this.ctx.createOscillator();
-          const boomGain = this.ctx.createGain();
-          boomOsc.type = 'sine';
-          boomOsc.frequency.setValueAtTime(155, boomTime);
-          boomOsc.frequency.exponentialRampToValueAtTime(20, boomTime + 0.85);
-          boomGain.gain.setValueAtTime(1.5, boomTime);
-          boomGain.gain.exponentialRampToValueAtTime(0.001, boomTime + 0.92);
-          boomOsc.connect(boomGain);
-          boomGain.connect(limiter);
-          boomOsc.start(boomTime);
-          boomOsc.stop(boomTime + 0.95);
-
-          const punchOsc = this.ctx.createOscillator();
-          const punchGain = this.ctx.createGain();
-          punchOsc.type = 'triangle';
-          punchOsc.frequency.setValueAtTime(110, boomTime);
-          punchOsc.frequency.exponentialRampToValueAtTime(18, boomTime + 0.65);
-          punchGain.gain.setValueAtTime(1.2, boomTime);
-          punchGain.gain.exponentialRampToValueAtTime(0.001, boomTime + 0.72);
-          punchOsc.connect(punchGain);
-          punchGain.connect(limiter);
-          punchOsc.start(boomTime);
-          punchOsc.stop(boomTime + 0.75);
-
-          const expDuration = 1.25;
-          const expBufferSize = Math.floor(this.ctx.sampleRate * expDuration);
-          const expBuffer = this.ctx.createBuffer(1, expBufferSize, this.ctx.sampleRate);
-          const data = expBuffer.getChannelData(0);
-          for (let i = 0; i < expBufferSize; i++) {
-            const env = Math.exp(-i / (this.ctx.sampleRate * 0.32));
-            data[i] = Math.tanh((Math.random() * 2 - 1) * 1.8) * env;
+          const out = this.sfxGainNode || this.ctx.destination;
+          /* מעיכת מתכת: רעש מסונן עם נפילת תדר, בלי בום */
+          const dur = 0.55;
+          const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) {
+            const t = i / this.ctx.sampleRate;
+            d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 9) * (0.7 + 0.3 * Math.sin(t * 140));
           }
-          const expNoise = this.ctx.createBufferSource();
-          expNoise.buffer = expBuffer;
-
-          const expFilter = this.ctx.createBiquadFilter();
-          expFilter.type = 'lowpass';
-          expFilter.frequency.setValueAtTime(1250, boomTime);
-          expFilter.frequency.exponentialRampToValueAtTime(75, boomTime + expDuration);
-
-          const expGain = this.ctx.createGain();
-          expGain.gain.setValueAtTime(1.45, boomTime);
-          expGain.gain.exponentialRampToValueAtTime(0.001, boomTime + expDuration);
-
-          expNoise.connect(expFilter);
-          expFilter.connect(expGain);
-          expGain.connect(limiter);
-          expNoise.start(boomTime);
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+          bp.frequency.setValueAtTime(2400, now);
+          bp.frequency.exponentialRampToValueAtTime(320, now + dur);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.85, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(bp); bp.connect(g); g.connect(out);
+          src.start(now);
+          /* שברי זכוכית: צלצולים גבוהים קצרים */
+          for (let i = 0; i < 9; i++) {
+            const t0 = now + 0.03 + Math.random() * 0.3;
+            const osc = this.ctx.createOscillator();
+            const og = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(3200 + Math.random() * 3800, t0);
+            og.gain.setValueAtTime(0.0001, t0);
+            og.gain.exponentialRampToValueAtTime(0.05, t0 + 0.008);
+            og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+            osc.connect(og); og.connect(out);
+            osc.start(t0); osc.stop(t0 + 0.1);
+          }
+          /* חריקת צמיגים ארוכה לפני/בזמן הפגיעה */
+          const screech = this.ctx.createOscillator();
+          const sg = this.ctx.createGain();
+          screech.type = 'sawtooth';
+          screech.frequency.setValueAtTime(1350, now);
+          screech.frequency.exponentialRampToValueAtTime(760, now + 0.5);
+          sg.gain.setValueAtTime(0.0001, now);
+          sg.gain.exponentialRampToValueAtTime(0.12, now + 0.05);
+          sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+          const sf = this.ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1150; sf.Q.value = 6;
+          screech.connect(sf); sf.connect(sg); sg.connect(out);
+          screech.start(now); screech.stop(now + 0.6);
         }
       }
 
@@ -3009,6 +2994,19 @@
           showroomMesh.add(sign);
           showroomMesh.visible = false;
           scene.add(showroomMesh);
+          /* עשן נזק אחרי תאונה */
+          window.__apexSmoke = new THREE.Group();
+          for (let i = 0; i < 14; i++) {
+            const puff = new THREE.Mesh(
+              new THREE.SphereGeometry(0.22 + Math.random() * 0.25, 10, 8),
+              new THREE.MeshBasicMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.0 })
+            );
+            puff.position.set((Math.random() - 0.5) * 0.9, Math.random() * 1.6, -1.5 + (Math.random() - 0.5) * 0.7);
+            puff.userData.phase = Math.random() * Math.PI * 2;
+            window.__apexSmoke.add(puff);
+          }
+          window.__apexSmoke.visible = false;
+          scene.add(window.__apexSmoke);
         } catch (err) {
           console.error = origErr;
           console.warn = origWarn;
@@ -4001,6 +3999,16 @@
           state.player.rollAngle = Math.sin(state.player.crashTimer * 11) * 0.16 * Math.exp(-state.player.crashTimer * 1.8);
           state.player.x += Math.sin(state.player.crashTimer * 7) * dt * 1.6 * Math.exp(-state.player.crashTimer * 1.5);
           scrollEnvironment(state.player.speed * dt);
+          if (window.__apexSmoke) {
+            window.__apexSmoke.visible = true;
+            window.__apexSmoke.position.set(state.player.x, 0.55, -0.4);
+            window.__apexSmoke.children.forEach(puff => {
+              const t = (state.player.crashTimer * 0.55 + puff.userData.phase) % 1.8;
+              puff.position.y = 0.2 + t * 1.15;
+              puff.scale.setScalar(0.7 + t * 1.5);
+              puff.material.opacity = Math.max(0, 0.42 * (1 - t / 1.8));
+            });
+          }
           return;
         }
 
@@ -4592,6 +4600,7 @@
             state.trafficLights.forEach(tl => { if (tl.mesh) tl.mesh.visible = false; });
             if (policeMesh) policeMesh.visible = false;
             if (showroomMesh) showroomMesh.visible = true;
+            if (window.__apexSmoke) window.__apexSmoke.visible = false;
             if (scene) { scene.background = new THREE.Color(0x0b0e14); scene.fog = null; }
             if (cockpitRig) cockpitRig.visible = false;
             if (exteriorCarMesh) {
