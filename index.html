@@ -4188,7 +4188,8 @@
             const angle = performance.now() * 0.00035;
             camera.fov = 52;
             camera.updateProjectionMatrix();
-            camera.position.set(Math.sin(angle) * 5.2, 2.05, Math.cos(angle) * 5.2 - 0.8);
+            const camDist = camera.aspect < 0.8 ? 8.6 : 5.8;
+            camera.position.set(Math.sin(angle) * camDist, 2.05, Math.cos(angle) * camDist - 0.8);
             camera.lookAt(0, 0.72, -0.8);
             renderer.render(scene, camera);
             return;
