@@ -2505,6 +2505,10 @@
             blink.visible = false;
             blink.position.set(side * (w * 0.44), 0.68, l * 0.5 + 0.03);
             group.add(blink);
+            const brake = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.15, 0.08), tailMat.clone());
+            brake.name = side < 0 ? 'brakeLeft' : 'brakeRight';
+            brake.position.set(side * (w * 0.32), 0.68, l * 0.5 + 0.03);
+            group.add(brake);
           });
           return group;
         } else {
@@ -2561,7 +2565,8 @@
         });
 
         [-1, 1].forEach(side => {
-          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.08), tailMat);
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.08), tailMat.clone());
+          tail.name = side < 0 ? 'brakeLeft' : 'brakeRight';
           tail.position.set(side * (w * 0.32), 0.68, l * 0.5 + 0.02);
           group.add(tail);
 
@@ -4884,6 +4889,20 @@
               }
             }
 
+            if (t.mesh) {
+              const blinkOn = Math.floor(performance.now() / 260) % 2 === 0;
+              const changing = t.targetLane !== t.lane;
+              const dirLeft = t.targetLane < t.lane;
+              const bl = t.mesh.getObjectByName('blinkLeft');
+              const br = t.mesh.getObjectByName('blinkRight');
+              if (bl) bl.visible = changing && dirLeft && blinkOn;
+              if (br) br.visible = changing && !dirLeft && blinkOn;
+              const braking = effSpeed < t.speed - 0.5 || (Math.abs(p.x - t.x) < 1.6 && t.z < 0 && t.z > -18 && p.speed > t.speed + 4);
+              ['brakeLeft', 'brakeRight'].forEach(n => {
+                const b = t.mesh.getObjectByName(n);
+                if (b) { b.material.color.set(braking ? 0xff2222 : 0x7f1d1d); b.scale.set(braking ? 1.25 : 1, braking ? 1.6 : 1, 1); }
+              });
+            }
             const targetX = getLaneCenterX(t.targetLane);
             const laneMoveSpeed = t.honkedBoost ? 7.8 : 3.2;
             t.x += (targetX - t.x) * Math.min(1, laneMoveSpeed * dt);
@@ -5086,6 +5105,30 @@
               exteriorCarMesh.rotation.x = 0;
               exteriorCarMesh.rotation.y = performance.now() * 0.00055 + (window.__apexCarDragAngle || 0);
               if (window.__apexShopPartsTick) window.__apexShopPartsTick();
+              (function playerLights() {
+                try {
+                  if (!window.__apexPlayerLights) {
+                    const g = new THREE.Group();
+                    [-1, 1].forEach(side => {
+                      const brake = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.08), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
+                      brake.name = side < 0 ? 'pBrakeLeft' : 'pBrakeRight';
+                      brake.position.set(side * 0.58, 0.68, 2.14); g.add(brake);
+                      const blink = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.09), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+                      blink.name = side < 0 ? 'pBlinkLeft' : 'pBlinkRight';
+                      blink.position.set(side * 0.86, 0.68, 2.14); blink.visible = false; g.add(blink);
+                    });
+                    window.__apexPlayerLights = g;
+                    exteriorCarMesh.add(g);
+                  }
+                  const braking = !!(state.input && state.input.brake);
+                  const blinkOn = Math.floor(performance.now() / 260) % 2 === 0;
+                  window.__apexPlayerLights.children.forEach(c => {
+                    if (c.name.startsWith('pBrake')) { c.material.color.set(braking ? 0xff2222 : 0x7f1d1d); c.scale.set(braking ? 1.3 : 1, braking ? 1.7 : 1, 1); }
+                    if (c.name === 'pBlinkLeft') c.visible = state.blinker === 'LEFT' && blinkOn;
+                    if (c.name === 'pBlinkRight') c.visible = state.blinker === 'RIGHT' && blinkOn;
+                  });
+                } catch (e) {}
+              })();
             }
             const angle = performance.now() * 0.00035;
             camera.fov = 52;
