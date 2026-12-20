@@ -1733,6 +1733,35 @@
             osc.connect(og); og.connect(out);
             osc.start(t0); osc.stop(t0 + 0.1);
           }
+          /* צרחה: קול סינתטי עם פורמנטים, עולה ויורד כמו בן אדם */
+          const screamStart = now + 0.05;
+          const screamDur = 0.85;
+          const voice = this.ctx.createOscillator();
+          voice.type = 'sawtooth';
+          voice.frequency.setValueAtTime(620, screamStart);
+          voice.frequency.exponentialRampToValueAtTime(1180, screamStart + 0.18);
+          voice.frequency.setValueAtTime(1180, screamStart + 0.4);
+          voice.frequency.exponentialRampToValueAtTime(520, screamStart + screamDur);
+          const vibrato = this.ctx.createOscillator();
+          const vibratoGain = this.ctx.createGain();
+          vibrato.frequency.value = 28;
+          vibratoGain.gain.value = 45;
+          vibrato.connect(vibratoGain);
+          vibratoGain.connect(voice.frequency);
+          const formant1 = this.ctx.createBiquadFilter();
+          formant1.type = 'bandpass'; formant1.frequency.value = 1100; formant1.Q.value = 4;
+          const formant2 = this.ctx.createBiquadFilter();
+          formant2.type = 'bandpass'; formant2.frequency.value = 2600; formant2.Q.value = 6;
+          const screamGain = this.ctx.createGain();
+          screamGain.gain.setValueAtTime(0.0001, screamStart);
+          screamGain.gain.exponentialRampToValueAtTime(0.16, screamStart + 0.07);
+          screamGain.gain.setValueAtTime(0.16, screamStart + 0.45);
+          screamGain.gain.exponentialRampToValueAtTime(0.0001, screamStart + screamDur);
+          voice.connect(formant1); formant1.connect(screamGain);
+          voice.connect(formant2); formant2.connect(screamGain);
+          screamGain.connect(out);
+          voice.start(screamStart); voice.stop(screamStart + screamDur + 0.05);
+          vibrato.start(screamStart); vibrato.stop(screamStart + screamDur + 0.05);
           /* חריקת צמיגים ארוכה לפני/בזמן הפגיעה */
           const screech = this.ctx.createOscillator();
           const sg = this.ctx.createGain();
