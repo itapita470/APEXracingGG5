@@ -1488,17 +1488,26 @@
         playClick() {
           if (this.muted || !this.ctx) return;
           const now = this.ctx.currentTime;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(680, now);
-          osc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
-          gain.gain.setValueAtTime(0.11, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.055);
+          /* קליק מספק: פופ נמוך + צלצול קצר למעלה */
+          const pop = this.ctx.createOscillator();
+          const popGain = this.ctx.createGain();
+          pop.type = 'sine';
+          pop.frequency.setValueAtTime(520, now);
+          pop.frequency.exponentialRampToValueAtTime(180, now + 0.07);
+          popGain.gain.setValueAtTime(0.22, now);
+          popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          pop.connect(popGain); popGain.connect(this.ctx.destination);
+          pop.start(now); pop.stop(now + 0.1);
+          const ding = this.ctx.createOscillator();
+          const dingGain = this.ctx.createGain();
+          ding.type = 'triangle';
+          ding.frequency.setValueAtTime(1180, now + 0.015);
+          ding.frequency.exponentialRampToValueAtTime(1560, now + 0.06);
+          dingGain.gain.setValueAtTime(0.0001, now);
+          dingGain.gain.exponentialRampToValueAtTime(0.09, now + 0.025);
+          dingGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          ding.connect(dingGain); dingGain.connect(this.ctx.destination);
+          ding.start(now); ding.stop(now + 0.13);
         }
         playHorn() {
           if (this.muted || !this.ctx) return;
@@ -1786,7 +1795,7 @@
         if (!saveData.lastHeartReset) saveData.lastHeartReset = Date.now();
         const now = Date.now();
         if (now - saveData.lastHeartReset >= HEART_REFILL_MS) {
-          saveData.hearts = MAX_HEARTS;
+          if (saveData.hearts < MAX_HEARTS) saveData.hearts = MAX_HEARTS;
           saveData.lastHeartReset = now;
           persistSave();
         }
@@ -1795,7 +1804,7 @@
       function getHeartsDisplay() {
         checkHeartRefill();
         let str = '';
-        for (let i = 0; i < MAX_HEARTS; i++) {
+        for (let i = 0; i < Math.max(MAX_HEARTS, saveData.hearts); i++) {
           str += i < saveData.hearts ? '❤️' : '🖤';
         }
         return str;
@@ -1892,7 +1901,22 @@
           return;
         }
         const expected = [0x23, 0x47, 0x49, 0x47, 0x41].map(n => String.fromCharCode(n)).join('');
-        if (code === expected) {
+        const heartsCode = [0x48, 0x45, 0x41, 0x52, 0x54, 0x53, 0x33].map(n => String.fromCharCode(n)).join('');
+        if (code === heartsCode) {
+          if (!Array.isArray(saveData.claimedCoupons)) saveData.claimedCoupons = [];
+          if (saveData.claimedCoupons.includes(code)) {
+            couponStatus.textContent = 'קופון זה כבר מומש.';
+            couponStatus.className = 'text-[10px] font-bold mt-0.5 min-h-[14px] text-amber-400';
+            return;
+          }
+          saveData.claimedCoupons.push(code);
+          saveData.hearts = (typeof saveData.hearts === 'number' ? saveData.hearts : MAX_HEARTS) + 3;
+          persistSave();
+          syncMenuUI();
+          couponInput.value = '';
+          couponStatus.textContent = 'נוספו 3 לבבות ❤️❤️❤️';
+          couponStatus.className = 'text-[10px] font-bold mt-0.5 min-h-[14px] text-emerald-400';
+        } else if (code === expected) {
           if (!Array.isArray(saveData.claimedCoupons)) saveData.claimedCoupons = [];
           if (saveData.claimedCoupons.includes(code)) {
             couponStatus.textContent = 'קופון זה כבר מומש.';
