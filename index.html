@@ -3128,6 +3128,34 @@
             scene.add(skid);
             window.__apexSkids.push(skid);
           }
+          /* אדם שיורד לתדלק */
+          window.__apexFuelPerson = new THREE.Group();
+          const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c49b, roughness: 0.7 });
+          const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 });
+          const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 });
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), skinMat);
+          head.position.y = 1.62;
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.26), shirtMat);
+          torso.position.y = 1.12;
+          window.__apexFuelPerson.add(head, torso);
+          [-0.13, 0.13].forEach(off => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.82, 0.2), pantsMat);
+            leg.position.set(off, 0.41, 0);
+            window.__apexFuelPerson.add(leg);
+          });
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.58, 0.15), shirtMat);
+          arm.name = 'fuelArm';
+          arm.position.set(0.34, 1.08, 0.12);
+          arm.rotation.x = -0.7;
+          window.__apexFuelPerson.add(arm);
+          const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.15, 8),
+            new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.6 }));
+          hose.name = 'fuelHose';
+          hose.position.set(0.52, 0.85, 0.35);
+          hose.rotation.z = 0.5;
+          window.__apexFuelPerson.add(hose);
+          window.__apexFuelPerson.visible = false;
+          scene.add(window.__apexFuelPerson);
           window.__apexSkidIdx = 0;
           window.__apexSkidTimer = 0;
         } catch (err) {
@@ -4394,7 +4422,21 @@
               gs.z += forwardStep;
               if (gs.mesh) gs.mesh.position.z = gs.z;
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
-              if (Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8) {
+              const refuelingNow = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
+              if (window.__apexFuelPerson) {
+                window.__apexFuelPerson.visible = refuelingNow;
+                if (refuelingNow) {
+                  window.__apexFuelPerson.position.set(p.x + 1.35, 0, 0.6);
+                  window.__apexFuelPerson.rotation.y = -Math.PI / 2;
+                  const armMesh = window.__apexFuelPerson.getObjectByName('fuelArm');
+                  if (armMesh) armMesh.rotation.x = -0.7 + Math.sin(performance.now() * 0.004) * 0.12;
+                }
+              }
+              if (refuelingNow) {
+                /* בתחנה: בלי אזהרות, המהירות נעולה על 0 */
+                p.speed = 0;
+                state.speedLimitWarnTimer = 0;
+                if (hudTrafficLightState) hudTrafficLightState.textContent = '⛽ בתחנת דלק';
                 /* תדלוק לוקח זמן: כ-11 שניות למיכל מלא, ורק בעצירה */
                 state.fuel = Math.min(100, state.fuel + 9 * dt);
                 if (hudGasStationPill) {
