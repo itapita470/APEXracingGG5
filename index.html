@@ -2479,9 +2479,33 @@
           cab.position.set(0, 1.15, -l * 0.5 + 1.1);
           group.add(cab);
 
-          const cargo = new THREE.Mesh(new THREE.BoxGeometry(w, h, l - 2.4), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 }));
+          const cargo = new THREE.Mesh(new THREE.BoxGeometry(w, h, l - 2.4), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, metalness: 0.25 }));
           cargo.position.set(0, h * 0.5 + 0.25, 1.1);
           group.add(cargo);
+          const shield = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.85, 0.08), glassMat);
+          shield.position.set(0, 1.72, -l * 0.5 - 0.02); shield.rotation.x = 0.12; group.add(shield);
+          const grilleT = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 0.55, 0.08), darkMat);
+          grilleT.position.set(0, 0.78, -l * 0.5 - 0.03); group.add(grilleT);
+          const bumper = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.32, 0.22), new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.3 }));
+          bumper.position.set(0, 0.34, -l * 0.5 - 0.08); group.add(bumper);
+          [-1, 1].forEach(side => {
+            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.24), darkMat);
+            mirror.position.set(side * (w * 0.58), 1.78, -l * 0.5 + 0.35); group.add(mirror);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.07), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+            head.position.set(side * (w * 0.34), 0.95, -l * 0.5 - 0.04); group.add(head);
+            for (let rib = 0; rib < 6; rib++) {
+              const ribMesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, h * 0.92, 0.09),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.4 }));
+              ribMesh.position.set(side * (w * 0.51), h * 0.5 + 0.25, -1.2 + rib * 0.95);
+              group.add(ribMesh);
+            }
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, l - 2.6),
+              new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 }));
+            stripe.position.set(side * (w * 0.51), 1.55, 1.1); group.add(stripe);
+          });
+          const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 10),
+            new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.85, roughness: 0.3 }));
+          exhaust.position.set(w * 0.44, 1.5, -l * 0.5 + 2.35); group.add(exhaust);
         } else if (type === 'BUS') {
           const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), bodyMat);
           body.position.set(0, h * 0.5 + 0.25, 0);
@@ -2492,6 +2516,15 @@
           group.add(win);
         } else if (window.__apexTrafficModel) {
           const clone = window.__apexTrafficModel.clone(true);
+          clone.traverse(o => {
+            if (o.isMesh && o.material && o.material.color) {
+              const c = o.material.color;
+              if (c.b > 0.35 && c.b > c.r * 1.25 && c.b > c.g * 1.1) {
+                o.material = o.material.clone();
+                o.material.color.set(colorHex);
+              }
+            }
+          });
           clone.rotation.y = Math.PI;
           clone.scale.setScalar(0.96);
           group.add(clone);
@@ -3831,7 +3864,7 @@
         });
       });
 
-      const CAR_COLORS = ['#f1f5f9', '#e2e8f0', '#94a3b8', '#475569', '#1e293b', '#2563eb', '#b91c1c', '#0f766e', '#f8fafc', '#cbd5e1']; /* צבעים יומיומיים */
+      const CAR_COLORS = ['#f1f5f9','#e2e8f0','#94a3b8','#475569','#1e293b','#2563eb','#b91c1c','#0f766e','#f8fafc','#cbd5e1','#111827','#7c2d12','#065f46','#7e22ce','#be185d','#a16207','#0e7490','#3f6212']; /* צבעים יומיומיים */
 
       function spawnTrafficWave() {
         const lanes = [0, 1, 2, 3];
@@ -3860,7 +3893,7 @@
             speed = 13 + Math.random() * 4.5;
           }
 
-          const color = type === 'BUS' ? '#eab308' : type === 'TRUCK' ? '#cbd5e1' : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+          const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
           const zSpawn = -195 - i * (16 + Math.random() * 18);
 
           const tooClose = state.traffic.some(t => t.lane === lane && Math.abs(t.z - zSpawn) < 28);
