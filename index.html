@@ -3878,6 +3878,8 @@
       }
 
       function resetGame(autoPlay = true) {
+        window.__apexOutOfCar = false;
+        window.__apexAtGasStation = false;
         clearAllTraffic();
         state.distance = 0;
         state.score = 0;
@@ -4491,7 +4493,7 @@
               if (atStation) window.__apexAtGasStation = true;
               const fuelBtn = document.getElementById('btnFuelExit');
               if (fuelBtn) {
-                fuelBtn.classList.toggle('hidden', !atStation);
+                fuelBtn.classList.toggle('hidden', !(atStation || window.__apexOutOfCar));
                 fuelBtn.textContent = window.__apexOutOfCar ? '🚗 חזור לרכב [F]' : '⛽ צא לתדלק [F]';
                 if (!fuelBtn.__bound) {
                   fuelBtn.__bound = true;
@@ -4528,7 +4530,6 @@
               if (atStation && !window.__apexOutOfCar && hudGasStationPill) {
                 hudGasStationPill.classList.remove('hidden');
                 hudGasStationPill.textContent = '⛽ לחץ F לצאת מהרכב ולתדלק';
-                p.speed = 0;
               }
               if (gs.z > 24) {
                 if (gs.mesh && scene) scene.remove(gs.mesh);
