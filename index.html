@@ -2250,7 +2250,7 @@
       function honkHorn() {
         if (state.screen !== 'PLAYING') return;
         const nowMs = performance.now();
-        const waitMs = 3000 - (nowMs - lastHonkAt);
+        const waitMs = 1000 - (nowMs - lastHonkAt);
         if (waitMs > 0) {
           const toast = document.getElementById('hornCooldown');
           if (toast) {
@@ -2270,9 +2270,9 @@
         const playerCurrentLane = Math.max(0, Math.min(NUM_LANES - 1, Math.round((p.x + ROAD_WIDTH * 0.5) / LANE_WIDTH - 0.5)));
 
         for (const t of state.traffic) {
-          const inSameLane = t.lane === playerCurrentLane || Math.abs(t.x - p.x) < 1.65;
+          const inSameLane = t.lane === playerCurrentLane || t.targetLane === playerCurrentLane || Math.abs(t.x - p.x) < 2.3;
           // מכוניות שבנתיב שלך גם מקרוב וגם מרחוק
-          if (inSameLane && t.z < 1.0 && t.z > -68) {
+          if (inSameLane && t.z < 6.0 && t.z > -95) {
             const candidates = [];
             if (t.lane - 1 >= 0) candidates.push(t.lane - 1);
             if (t.lane + 1 < NUM_LANES) candidates.push(t.lane + 1);
@@ -2281,7 +2281,7 @@
               const blocked = state.traffic.some(other =>
                 other !== t &&
                 (other.lane === cand || other.targetLane === cand) &&
-                Math.abs(other.z - t.z) < 14
+                Math.abs(other.z - t.z) < Math.max(10, (t.length + other.length) * 0.62)
               );
               if (!blocked) {
                 t.targetLane = cand;
@@ -4983,7 +4983,7 @@
               });
             }
             const targetX = getLaneCenterX(t.targetLane);
-            const laneMoveSpeed = t.honkedBoost ? 7.8 : 3.2;
+            const laneMoveSpeed = t.honkedBoost ? 9.5 : 3.2;
             t.x += (targetX - t.x) * Math.min(1, laneMoveSpeed * dt);
             if (Math.abs(t.x - targetX) < 0.08) {
               t.lane = t.targetLane;
