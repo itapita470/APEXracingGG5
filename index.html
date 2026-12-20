@@ -657,6 +657,36 @@
     </div>
   </div>
 
+  <!-- כפתור הגדרות -->
+  <button id="btnSettings" title="הגדרות" class="fixed top-3 right-3 z-50 w-11 h-11 bg-zinc-900/90 border-2 border-zinc-600 text-white text-xl flex items-center justify-center">⚙️</button>
+
+  <!-- מסך הגדרות ומקשים -->
+  <div id="settingsScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="carbon-panel p-5 sm:p-7 max-w-md w-full max-h-[92vh] overflow-y-auto custom-scroll" style="border-radius:20px;">
+      <h2 class="text-2xl font-black text-white mb-1">⚙️ הגדרות</h2>
+      <p class="text-zinc-400 text-sm mb-4">איך משחקים ומה כל מקש עושה:</p>
+      <div class="flex flex-col gap-2 text-sm font-bold text-zinc-200">
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>גז</span><span dir="ltr">W / ↑ / דוושה ירוקה</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>בלם</span><span dir="ltr">S / ↓ / דוושה אדומה</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>היגוי</span><span dir="ltr">A D / ← → / חצים במסך</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>מצלמה</span><span dir="ltr">C</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>השהיה</span><span dir="ltr">P / ESC</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>צופר</span><span dir="ltr">H</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>איתותים (ריאליסטי)</span><span dir="ltr">Q / E</span></div>
+        <div class="flex justify-between bg-zinc-950/70 px-3 py-2" style="border-radius:12px;"><span>גז אנלוגי</span><span>לחיצה קלה = לאט, חזקה = מהר</span></div>
+      </div>
+      <div class="mt-5 flex flex-col gap-4">
+        <label class="text-sm font-black text-white">🎵 ווליום מוזיקה
+          <input id="musicVolume" type="range" min="0" max="100" value="80" class="w-full mt-1" />
+        </label>
+        <label class="text-sm font-black text-white">🔊 ווליום סאונדים
+          <input id="sfxVolume" type="range" min="0" max="100" value="90" class="w-full mt-1" />
+        </label>
+      </div>
+      <button id="btnSettingsOk" class="btn-race w-full mt-6 py-3.5 bg-[#ff4d00] text-white font-black text-lg border-b-4 border-[#9a2d00]">OK</button>
+    </div>
+  </div>
+
   <!-- מסך מוסך (Garage Modal) -->
   <div id="garageScreen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
     <div class="carbon-panel cut-corner p-5 sm:p-7 max-w-4xl w-full max-h-[92vh] flex flex-col">
@@ -1336,6 +1366,12 @@
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx) {
               this.ctx = new AudioCtx();
+              this.musicGainNode = this.ctx.createGain();
+              this.musicGainNode.gain.value = (window.__apexMusicVol ?? 0.8);
+              this.musicGainNode.connect(this.ctx.destination);
+              this.sfxGainNode = this.ctx.createGain();
+              this.sfxGainNode.gain.value = (window.__apexSfxVol ?? 0.9);
+              this.sfxGainNode.connect(this.ctx.destination);
               this.setupEngineHum();
               this.setupTireScreech();
               this.startPhonkSynthLoop();
@@ -1370,7 +1406,7 @@
 
           osc.connect(filter);
           filter.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(this.sfxGainNode || this.ctx.destination);
 
           osc.start();
           mod.start();
@@ -1402,7 +1438,7 @@
 
           this.engineOsc.connect(filter);
           filter.connect(this.engineGain);
-          this.engineGain.connect(this.ctx.destination);
+          this.engineGain.connect(this.sfxGainNode || this.ctx.destination);
           this.engineOsc.start();
         }
         startPhonkSynthLoop() {
@@ -1423,7 +1459,7 @@
               sirenGain.gain.setValueAtTime(0.14, now);
               sirenGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
               sirenOsc.connect(sirenGain);
-              sirenGain.connect(this.ctx.destination);
+              sirenGain.connect(this.musicGainNode || this.ctx.destination);
               sirenOsc.start(now);
               sirenOsc.stop(now + 0.15);
               this.sirenStep++;
@@ -1443,7 +1479,7 @@
             bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
             bassOsc.connect(bassFilter);
             bassFilter.connect(bassGain);
-            bassGain.connect(this.ctx.destination);
+            bassGain.connect(this.musicGainNode || this.ctx.destination);
             bassOsc.start(now);
             bassOsc.stop(now + 0.17);
 
@@ -1456,7 +1492,7 @@
               kickGain.gain.setValueAtTime(0.24, now);
               kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
               kickOsc.connect(kickGain);
-              kickGain.connect(this.ctx.destination);
+              kickGain.connect(this.musicGainNode || this.ctx.destination);
               kickOsc.start(now);
               kickOsc.stop(now + 0.14);
             }
@@ -1468,7 +1504,7 @@
             leadGain.gain.setValueAtTime(0.045, now);
             leadGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
             leadOsc.connect(leadGain);
-            leadGain.connect(this.ctx.destination);
+            leadGain.connect(this.musicGainNode || this.ctx.destination);
             leadOsc.start(now);
             leadOsc.stop(now + 0.13);
 
@@ -1632,6 +1668,44 @@
         void btn.offsetWidth;
         btn.classList.add('btn-pop');
       }, true);
+
+      /* הגדרות: מקשים + ווליום, ובפעם הראשונה המסך נפתח לבד */
+      (function initSettings() {
+        const screenEl = document.getElementById('settingsScreen');
+        const btn = document.getElementById('btnSettings');
+        const ok = document.getElementById('btnSettingsOk');
+        const musicSlider = document.getElementById('musicVolume');
+        const sfxSlider = document.getElementById('sfxVolume');
+        if (!screenEl || !btn || !ok) return;
+        try {
+          window.__apexMusicVol = parseFloat(localStorage.getItem('apex_music_vol') ?? '0.8');
+          window.__apexSfxVol = parseFloat(localStorage.getItem('apex_sfx_vol') ?? '0.9');
+        } catch (e) { window.__apexMusicVol = 0.8; window.__apexSfxVol = 0.9; }
+        if (musicSlider) musicSlider.value = Math.round(window.__apexMusicVol * 100);
+        if (sfxSlider) sfxSlider.value = Math.round(window.__apexSfxVol * 100);
+        const applyVol = () => {
+          if (sound.musicGainNode) sound.musicGainNode.gain.value = window.__apexMusicVol;
+          if (sound.sfxGainNode) sound.sfxGainNode.gain.value = window.__apexSfxVol;
+        };
+        if (musicSlider) musicSlider.addEventListener('input', () => {
+          window.__apexMusicVol = musicSlider.value / 100;
+          try { localStorage.setItem('apex_music_vol', String(window.__apexMusicVol)); } catch (e) {}
+          sound.init(); applyVol();
+        });
+        if (sfxSlider) sfxSlider.addEventListener('input', () => {
+          window.__apexSfxVol = sfxSlider.value / 100;
+          try { localStorage.setItem('apex_sfx_vol', String(window.__apexSfxVol)); } catch (e) {}
+          sound.init(); applyVol();
+        });
+        btn.addEventListener('click', () => screenEl.classList.remove('hidden'));
+        ok.addEventListener('click', () => {
+          screenEl.classList.add('hidden');
+          try { localStorage.setItem('apex_seen_keys_v1', '1'); } catch (e) {}
+        });
+        let seen = false;
+        try { seen = localStorage.getItem('apex_seen_keys_v1') === '1'; } catch (e) {}
+        if (!seen) screenEl.classList.remove('hidden');
+      })();
 
       const MAPS = {
         CITY: {
@@ -2274,6 +2348,49 @@
             for (let y = 30; y < 1024; y += 170) {
               g.fillRect(253, y, 7, 88);
               g.fillRect(764, y, 7, 88);
+            }
+
+            /* ריאליזם: כתמי אספלט, סדקים, כתמי שמן וסימונים שחוקים */
+            for (let i = 0; i < 46; i++) {
+              const px = Math.random() * 1024, py = Math.random() * 1024;
+              const pr = 40 + Math.random() * 150;
+              const pg = g.createRadialGradient(px, py, 0, px, py, pr);
+              const dark = Math.random() > 0.35;
+              pg.addColorStop(0, dark ? 'rgba(10,11,14,0.20)' : 'rgba(120,128,140,0.10)');
+              pg.addColorStop(1, 'rgba(0,0,0,0)');
+              g.fillStyle = pg;
+              g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+            }
+            g.strokeStyle = 'rgba(8,9,11,0.55)';
+            for (let i = 0; i < 26; i++) {
+              g.lineWidth = 1 + Math.random() * 2;
+              let cx2 = Math.random() * 1024, cy2 = Math.random() * 1024;
+              g.beginPath(); g.moveTo(cx2, cy2);
+              for (let j = 0; j < 7; j++) { cx2 += (Math.random() - 0.5) * 90; cy2 += Math.random() * 55; g.lineTo(cx2, cy2); }
+              g.stroke();
+            }
+            for (let i = 0; i < 12; i++) {
+              const ox = 90 + Math.random() * 844, oy = Math.random() * 1024;
+              const og = g.createRadialGradient(ox, oy, 0, ox, oy, 26 + Math.random() * 34);
+              og.addColorStop(0, 'rgba(5,6,10,0.5)');
+              og.addColorStop(0.7, 'rgba(20,16,40,0.22)');
+              og.addColorStop(1, 'rgba(0,0,0,0)');
+              g.fillStyle = og;
+              g.beginPath(); g.ellipse(ox, oy, 34, 58, 0, 0, Math.PI * 2); g.fill();
+            }
+            /* שחיקת סימונים: נקודות כהות על הקווים הלבנים */
+            for (let i = 0; i < 2600; i++) {
+              const laneXs = [19, 256, 512, 767, 1005];
+              const lx2 = laneXs[Math.floor(Math.random() * laneXs.length)] + (Math.random() - 0.5) * 12;
+              g.fillStyle = 'rgba(38,40,45,0.5)';
+              g.fillRect(lx2, Math.random() * 1024, 2.5, 2.5);
+            }
+            /* מחזירי אור קטנים לאורך הקווים */
+            for (let y = 60; y < 1024; y += 170) {
+              [256, 512, 767].forEach(rx2 => {
+                g.fillStyle = 'rgba(255,240,200,0.9)';
+                g.beginPath(); g.arc(rx2, y, 3.2, 0, Math.PI * 2); g.fill();
+              });
             }
 
             const tex = new THREE.CanvasTexture(c);
