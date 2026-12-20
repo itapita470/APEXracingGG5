@@ -2969,6 +2969,22 @@
             gltfLoader.load('https://polyfork.dev/cdn/small-hatchback-car-7e8ab3.glb', gltf => {
               window.__apexTrafficModel = gltf.scene;
             }, undefined, () => {});
+            /* איש ריאליסטי לתדלוק (CC BY 4.0, polyfork.dev) */
+            gltfLoader.load('https://polyfork.dev/cdn/traveller-92f20c.glb', gltf => {
+              if (window.__apexFuelPerson) {
+                window.__apexFuelPerson.children.slice().forEach(ch => {
+                  if (ch.name !== 'fuelHose') window.__apexFuelPerson.remove(ch);
+                });
+                const person = gltf.scene;
+                person.scale.setScalar(0.98);
+                window.__apexFuelPerson.add(person);
+                if (gltf.animations && gltf.animations.length) {
+                  window.__apexPersonMixer = new THREE.AnimationMixer(person);
+                  const idle = gltf.animations.find(a => /idle/i.test(a.name)) || gltf.animations[0];
+                  window.__apexPersonMixer.clipAction(idle).play();
+                }
+              }
+            }, undefined, () => {});
             Object.keys(APEX_MODEL_DEFS).forEach(key => {
               const def = APEX_MODEL_DEFS[key];
               if (def.b64) {
@@ -4445,6 +4461,7 @@
                 if (refuelingNow) {
                   window.__apexFuelPerson.position.set(p.x + 1.35, 0, 0.6);
                   window.__apexFuelPerson.rotation.y = -Math.PI / 2;
+                  if (window.__apexPersonMixer) window.__apexPersonMixer.update(dt);
                   const armMesh = window.__apexFuelPerson.getObjectByName('fuelArm');
                   if (armMesh) armMesh.rotation.x = -0.7 + Math.sin(performance.now() * 0.004) * 0.12;
                 }
