@@ -12,6 +12,8 @@
   <title>APEX CUTTER // 3D POV TRAFFIC SLALOM</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap" rel="stylesheet">
@@ -2094,6 +2096,9 @@
           console.error = () => {};
           console.warn = () => {};
           renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+          renderer.outputEncoding = THREE.sRGBEncoding;
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.15;
           console.error = origErr;
           console.warn = origWarn;
           useWebGL = true;
@@ -2435,6 +2440,40 @@
           });
           scene.add(exteriorCarMesh);
 
+          /* מודל רכב תלת־ממדי אמיתי (Ferrari 458 Italia by vicent091036, CC BY 4.0, דרך דוגמאות three.js).
+             אם הטעינה נכשלת, הרכב הבנוי מקופסאות נשאר כגיבוי. */
+          window.__apexRealCarLoaded = false;
+          try {
+            const dracoLoader = new THREE.DRACOLoader();
+            dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
+            const gltfLoader = new THREE.GLTFLoader();
+            gltfLoader.setDRACOLoader(dracoLoader);
+            gltfLoader.load('https://threejs.org/examples/models/gltf/ferrari.glb', gltf => {
+              const car = gltf.scene;
+              car.position.set(0, 0, -0.17);
+              car.traverse(obj => {
+                if (obj.isMesh) {
+                  obj.castShadow = false;
+                  obj.receiveShadow = false;
+                  const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                  mats.forEach(m => {
+                    if (!m) return;
+                    if (m.name === 'Body_Color') {
+                      m.color.set(getActiveSkin().hood);
+                      m.metalness = 0.85;
+                      m.roughness = 0.25;
+                      window.__apexCarBodyMat = m;
+                    }
+                    if (m.name === 'Glass_Gray') { m.transparent = true; m.opacity = 0.65; m.metalness = 0.9; m.roughness = 0.08; }
+                  });
+                }
+              });
+              exteriorCarMesh.children.forEach(ch => { if (ch !== shadowMesh) ch.visible = false; });
+              exteriorCarMesh.add(car);
+              window.__apexRealCarLoaded = true;
+            }, undefined, () => { /* נשארים עם רכב הקופסאות */ });
+          } catch (e) { /* נשארים עם רכב הקופסאות */ }
+
           hoodMesh = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 1.35), matHood);
           hoodMesh.position.set(0, 0.72, -1.25);
           hoodMesh.rotation.x = 0.06;
@@ -2602,11 +2641,13 @@
         matHood.color.set(skin.hood);
         matTrim.color.set(skin.trim);
         if (extBodyMat) extBodyMat.color.set(skin.hood);
+        if (window.__apexCarBodyMat) window.__apexCarBodyMat.color.set(skin.hood);
         if (extTrimMat) extTrimMat.color.set(skin.trim);
         if (exteriorCarMesh) {
           const isExotic = saveData.equippedCar === 'ROSSO_TAURUS_V12';
           const isSf812 = saveData.equippedCar === 'SUPERFAST_812_V12';
           exteriorCarMesh.children.forEach(ch => {
+            if (window.__apexRealCarLoaded) return;
             if (ch.name === 'exoticAeroPart') ch.visible = isExotic;
             if (ch.name === 'sf812Part') ch.visible = isSf812;
           });
