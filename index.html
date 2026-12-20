@@ -1605,6 +1605,15 @@
 
       const sound = new SoundEngine();
 
+      /* אפקט קול לכל כפתור (חוץ מדוושות והיגוי שיש להם צליל משלהם) */
+      document.addEventListener('pointerdown', e => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!btn) return;
+        if (['btnBoost', 'btnBrake', 'btnLeft', 'btnRight', 'btnHorn'].includes(btn.id)) return;
+        sound.init();
+        sound.playClick();
+      }, true);
+
       const MAPS = {
         CITY: {
           name: 'אוטוסטרדה עירונית',
