@@ -368,7 +368,7 @@
 
     <!-- פס חוקי תנועה למצב ריאליסטי -->
     <div id="realisticRuleHud" class="hidden max-w-4xl mx-auto mt-2 flex flex-wrap items-center justify-center gap-2 pointer-events-auto">
-      <div class="hud-box px-3 py-1 text-xs font-bold flex items-center gap-2">
+      <div class="hud-box px-3 py-1.5 text-base font-black flex items-center gap-2">
         <span id="hudTrafficLightState" class="font-mono-tech text-zinc-400">דרך פנויה</span>
       </div>
       <div class="flex items-center gap-1 hud-box px-2 py-1">
@@ -2324,24 +2324,36 @@
 
         const housings = [-ROAD_WIDTH * 0.24, ROAD_WIDTH * 0.24];
         housings.forEach((hx, idx) => {
-          const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.48, 0.42), boxMat);
+          const plate = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.3, 0.08), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+          plate.position.set(hx, 5.2, 0.02);
+          group.add(plate);
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.84, 2.12, 0.42), boxMat);
           box.position.set(hx, 5.2, 0.15);
           group.add(box);
 
-          const redBulb = new THREE.Mesh(new THREE.CircleGeometry(0.17, 16), new THREE.MeshBasicMaterial({ color: 0xff1e1e }));
+          const redBulb = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), new THREE.MeshBasicMaterial({ color: 0xff1e1e }));
           redBulb.name = `redLight_${idx}`;
-          redBulb.position.set(hx, 5.64, 0.37);
+          redBulb.position.set(hx, 5.86, 0.37);
           group.add(redBulb);
 
-          const yellowBulb = new THREE.Mesh(new THREE.CircleGeometry(0.17, 16), new THREE.MeshBasicMaterial({ color: 0xffb703 }));
+          const yellowBulb = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), new THREE.MeshBasicMaterial({ color: 0xffb703 }));
           yellowBulb.name = `yellowLight_${idx}`;
           yellowBulb.position.set(hx, 5.2, 0.37);
           group.add(yellowBulb);
 
-          const greenBulb = new THREE.Mesh(new THREE.CircleGeometry(0.17, 16), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+          const greenBulb = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
           greenBulb.name = `greenLight_${idx}`;
-          greenBulb.position.set(hx, 4.76, 0.37);
+          greenBulb.position.set(hx, 4.54, 0.37);
           group.add(greenBulb);
+          [['red', 5.86, 0xff1e1e], ['yellow', 5.2, 0xffb703], ['green', 4.54, 0x10b981]].forEach(([nm, gy, gc]) => {
+            const glow = new THREE.Mesh(
+              new THREE.CircleGeometry(0.52, 24),
+              new THREE.MeshBasicMaterial({ color: gc, transparent: true, opacity: 0.0, depthWrite: false })
+            );
+            glow.name = `${nm}Glow_${idx}`;
+            glow.position.set(hx, gy, 0.35);
+            group.add(glow);
+          });
         });
 
         return group;
@@ -4027,7 +4039,7 @@
           if (hasBpPerk('ACCEL_3')) accelMult *= 1.2;
 
           if (state.input.boost) {
-            if (state.input.throttleRamp) state.input.throttle = Math.min(1, state.input.throttle + dt * 0.85);
+            if (state.input.throttleRamp) state.input.throttle = Math.min(1, state.input.throttle + dt * 0.38); /* מקלדת: לחיצה קצרה = חלש, החזקה = מתחזק לאט */
             const throttle = Math.max(0.12, Math.min(1, state.input.throttle || 1));
             state.isBoosting = throttle > 0.45;
             if (isRealistic) {
@@ -4259,8 +4271,13 @@
               gs.z += forwardStep;
               if (gs.mesh) gs.mesh.position.z = gs.z;
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
-              if (Math.abs(gs.z) < 9.5 && insideSideBay) {
-                state.fuel = Math.min(100, state.fuel + 55 * dt);
+              if (Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8) {
+                /* תדלוק לוקח זמן: כ-11 שניות למיכל מלא, ורק בעצירה */
+                state.fuel = Math.min(100, state.fuel + 9 * dt);
+                if (hudGasStationPill) {
+                  hudGasStationPill.classList.remove('hidden');
+                  hudGasStationPill.textContent = state.fuel >= 99 ? '⛽ המיכל מלא! אפשר לצאת' : `⛽ מתדלק... ${Math.floor(state.fuel)}%`;
+                }
                 if (!gs.refueled && state.fuel >= 95) {
                   gs.refueled = true;
                   state.score += 200;
@@ -4340,13 +4357,13 @@
                 hudTrafficLightState.textContent = 'דרך פנויה';
                 hudTrafficLightState.className = 'font-mono-tech text-zinc-400';
               } else if (nearestLight.phase === 'RED') {
-                hudTrafficLightState.textContent = `רמזור: אדום (${Math.max(0, Math.round(-nearestLight.z))}M)`;
+                hudTrafficLightState.textContent = `🔴 רמזור אדום! (${Math.max(0, Math.round(-nearestLight.z))}M)`;
                 hudTrafficLightState.className = 'font-mono-tech text-red-400 font-black';
               } else if (nearestLight.phase === 'YELLOW') {
-                hudTrafficLightState.textContent = `רמזור: צהוב (${Math.max(0, Math.round(-nearestLight.z))}M)`;
+                hudTrafficLightState.textContent = `🟡 רמזור צהוב (${Math.max(0, Math.round(-nearestLight.z))}M)`;
                 hudTrafficLightState.className = 'font-mono-tech text-amber-400 font-black';
               } else {
-                hudTrafficLightState.textContent = `רמזור: ירוק (${Math.max(0, Math.round(-nearestLight.z))}M)`;
+                hudTrafficLightState.textContent = `🟢 רמזור ירוק (${Math.max(0, Math.round(-nearestLight.z))}M)`;
                 hudTrafficLightState.className = 'font-mono-tech text-emerald-400';
               }
             }
@@ -4576,6 +4593,13 @@
                 if (rMesh) rMesh.material.color.setHex(tl.phase === 'RED' ? 0xff1e1e : 0x2b0808);
                 if (yMesh) yMesh.material.color.setHex(tl.phase === 'YELLOW' ? 0xffb703 : 0x2e2105);
                 if (gMesh) gMesh.material.color.setHex(tl.phase === 'GREEN' ? 0x10b981 : 0x06261b);
+                const pulse = 0.34 + Math.sin(performance.now() * 0.008) * 0.1;
+                const rg = tl.mesh.getObjectByName(`redGlow_${idx}`);
+                const yg = tl.mesh.getObjectByName(`yellowGlow_${idx}`);
+                const gg = tl.mesh.getObjectByName(`greenGlow_${idx}`);
+                if (rg) rg.material.opacity = tl.phase === 'RED' ? pulse : 0;
+                if (yg) yg.material.opacity = tl.phase === 'YELLOW' ? pulse : 0;
+                if (gg) gg.material.opacity = tl.phase === 'GREEN' ? pulse : 0;
               }
             }
           }
@@ -4899,7 +4923,7 @@
         }
         if (e.key === 'ArrowLeft' || code === 'KeyA' || k === 'a' || k === 'ש') state.input.left = true;
         if (e.key === 'ArrowRight' || code === 'KeyD' || k === 'd' || k === 'ג') state.input.right = true;
-        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') { if (!state.input.boost) { state.input.throttle = 0.2; } state.input.boost = true; state.input.throttleRamp = true; }
+        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') { if (!state.input.boost) { state.input.throttle = 0.08; } state.input.boost = true; state.input.throttleRamp = true; }
         if (e.key === 'ArrowDown' || code === 'KeyS' || k === 's' || k === 'ד') state.input.brake = true;
       }, { passive: false });
 
