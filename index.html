@@ -394,6 +394,7 @@
 
   <!-- פלאש מצלמת מהירות -->
   <div id="speedCamFlash" class="hidden fixed inset-0 z-40 bg-white/80 pointer-events-none"></div>
+  <button id="btnFuelExit" class="hidden fixed left-1/2 bottom-[26%] -translate-x-1/2 z-40 btn-race bg-emerald-500 text-white font-black text-base px-5 py-3" style="border-radius:16px;">⛽ צא לתדלק [F]</button>
   <div id="hornCooldown" class="hidden fixed left-1/2 top-[22%] -translate-x-1/2 z-40 pointer-events-none bg-zinc-950/90 border border-amber-400 text-amber-300 font-black text-sm px-4 py-2" style="border-radius:14px;">📯 הצופר בטעינה...</div>
   <div id="crashFlash" class="hidden fixed inset-0 z-40 pointer-events-none" style="background:radial-gradient(circle, rgba(255,60,0,0.15) 0%, rgba(180,0,0,0.55) 100%);"></div>
 
@@ -2969,6 +2970,22 @@
             gltfLoader.load('https://polyfork.dev/cdn/small-hatchback-car-7e8ab3.glb', gltf => {
               window.__apexTrafficModel = gltf.scene;
             }, undefined, () => {});
+            /* איש ריאליסטי לתדלוק (CC BY 4.0, polyfork.dev) */
+            gltfLoader.load('https://polyfork.dev/cdn/traveller-92f20c.glb', gltf => {
+              if (window.__apexFuelPerson) {
+                window.__apexFuelPerson.children.slice().forEach(ch => {
+                  if (ch.name !== 'fuelHose') window.__apexFuelPerson.remove(ch);
+                });
+                const person = gltf.scene;
+                person.scale.setScalar(0.98);
+                window.__apexFuelPerson.add(person);
+                if (gltf.animations && gltf.animations.length) {
+                  window.__apexPersonMixer = new THREE.AnimationMixer(person);
+                  const idle = gltf.animations.find(a => /idle/i.test(a.name)) || gltf.animations[0];
+                  window.__apexPersonMixer.clipAction(idle).play();
+                }
+              }
+            }, undefined, () => {});
             Object.keys(APEX_MODEL_DEFS).forEach(key => {
               const def = APEX_MODEL_DEFS[key];
               if (def.b64) {
@@ -4439,12 +4456,24 @@
               gs.z += forwardStep;
               if (gs.mesh) gs.mesh.position.z = gs.z;
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
-              const refuelingNow = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
+              const atStation = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
+              window.__apexAtGasStation = atStation;
+              const fuelBtn = document.getElementById('btnFuelExit');
+              if (fuelBtn) {
+                fuelBtn.classList.toggle('hidden', !atStation);
+                fuelBtn.textContent = window.__apexOutOfCar ? '🚗 חזור לרכב [F]' : '⛽ צא לתדלק [F]';
+                if (!fuelBtn.__bound) {
+                  fuelBtn.__bound = true;
+                  fuelBtn.addEventListener('click', () => { window.__apexOutOfCar = !window.__apexOutOfCar; });
+                }
+              }
+              const refuelingNow = atStation && window.__apexOutOfCar;
               if (window.__apexFuelPerson) {
                 window.__apexFuelPerson.visible = refuelingNow;
                 if (refuelingNow) {
                   window.__apexFuelPerson.position.set(p.x + 1.35, 0, 0.6);
                   window.__apexFuelPerson.rotation.y = -Math.PI / 2;
+                  if (window.__apexPersonMixer) window.__apexPersonMixer.update(dt);
                   const armMesh = window.__apexFuelPerson.getObjectByName('fuelArm');
                   if (armMesh) armMesh.rotation.x = -0.7 + Math.sin(performance.now() * 0.004) * 0.12;
                 }
@@ -4458,12 +4487,17 @@
                 state.fuel = Math.min(100, state.fuel + 9 * dt);
                 if (hudGasStationPill) {
                   hudGasStationPill.classList.remove('hidden');
-                  hudGasStationPill.textContent = state.fuel >= 99 ? '⛽ המיכל מלא! אפשר לצאת' : `⛽ מתדלק... ${Math.floor(state.fuel)}%`;
+                  hudGasStationPill.textContent = state.fuel >= 99 ? '⛽ המיכל מלא! לחץ F לחזור לרכב' : `⛽ מתדלק... ${Math.floor(state.fuel)}% (F לחזור)`;
                 }
                 if (!gs.refueled && state.fuel >= 95) {
                   gs.refueled = true;
                   state.score += 200;
                 }
+              }
+              if (atStation && !window.__apexOutOfCar && hudGasStationPill) {
+                hudGasStationPill.classList.remove('hidden');
+                hudGasStationPill.textContent = '⛽ לחץ F לצאת מהרכב ולתדלק';
+                p.speed = 0;
               }
               if (gs.z > 24) {
                 if (gs.mesh && scene) scene.remove(gs.mesh);
@@ -4849,7 +4883,20 @@
             applyMapTheme();
           }
 
-          if (state.cameraMode === 'POV') {
+          if (window.__apexOutOfCar) {
+            /* מבט מהעיניים של האדם שמתדלק */
+            if (cockpitRig) cockpitRig.visible = false;
+            if (window.__apexFuelPerson) window.__apexFuelPerson.visible = false;
+            if (exteriorCarMesh) {
+              exteriorCarMesh.visible = true;
+              exteriorCarMesh.position.set(p.x, 0, 0);
+              exteriorCarMesh.rotation.set(0, 0, 0);
+            }
+            camera.fov = 68;
+            camera.updateProjectionMatrix();
+            camera.position.set(p.x + 1.55, 1.62, 0.75);
+            camera.lookAt(p.x, 0.75, -0.3);
+          } else if (state.cameraMode === 'POV') {
             if (cockpitRig) {
               cockpitRig.visible = true;
               cockpitRig.position.set(p.x + shakeX, p.pitchAngle * 0.35 + shakeY, 0);
@@ -5088,6 +5135,11 @@
         const rawKey = (e.key || '').toLowerCase();
         if (e.code === 'KeyC' || rawKey === 'c' || rawKey === 'ב') {
           e.preventDefault();
+          if (code === 'KeyF' || k === 'f') {
+            if (window.__apexAtGasStation || window.__apexOutOfCar) {
+              window.__apexOutOfCar = !window.__apexOutOfCar;
+            }
+          }
           const modes = ['POV', 'CHASE', 'HOOD', 'TOP'];
           const nextIdx = (modes.indexOf(state.cameraMode) + 1) % modes.length;
           state.cameraMode = modes[nextIdx];
