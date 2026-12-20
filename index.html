@@ -4039,7 +4039,7 @@
           if (hasBpPerk('ACCEL_3')) accelMult *= 1.2;
 
           if (state.input.boost) {
-            if (state.input.throttleRamp) state.input.throttle = Math.min(1, state.input.throttle + dt * 0.85);
+            if (state.input.throttleRamp) state.input.throttle = Math.min(1, state.input.throttle + dt * 0.38); /* מקלדת: לחיצה קצרה = חלש, החזקה = מתחזק לאט */
             const throttle = Math.max(0.12, Math.min(1, state.input.throttle || 1));
             state.isBoosting = throttle > 0.45;
             if (isRealistic) {
@@ -4271,8 +4271,13 @@
               gs.z += forwardStep;
               if (gs.mesh) gs.mesh.position.z = gs.z;
               const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
-              if (Math.abs(gs.z) < 9.5 && insideSideBay) {
-                state.fuel = Math.min(100, state.fuel + 55 * dt);
+              if (Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8) {
+                /* תדלוק לוקח זמן: כ-11 שניות למיכל מלא, ורק בעצירה */
+                state.fuel = Math.min(100, state.fuel + 9 * dt);
+                if (hudGasStationPill) {
+                  hudGasStationPill.classList.remove('hidden');
+                  hudGasStationPill.textContent = state.fuel >= 99 ? '⛽ המיכל מלא! אפשר לצאת' : `⛽ מתדלק... ${Math.floor(state.fuel)}%`;
+                }
                 if (!gs.refueled && state.fuel >= 95) {
                   gs.refueled = true;
                   state.score += 200;
@@ -4918,7 +4923,7 @@
         }
         if (e.key === 'ArrowLeft' || code === 'KeyA' || k === 'a' || k === 'ש') state.input.left = true;
         if (e.key === 'ArrowRight' || code === 'KeyD' || k === 'd' || k === 'ג') state.input.right = true;
-        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') { if (!state.input.boost) { state.input.throttle = 0.2; } state.input.boost = true; state.input.throttleRamp = true; }
+        if (e.key === 'ArrowUp' || code === 'KeyW' || k === 'w' || k === '\'' || e.key === ' ') { if (!state.input.boost) { state.input.throttle = 0.08; } state.input.boost = true; state.input.throttleRamp = true; }
         if (e.key === 'ArrowDown' || code === 'KeyS' || k === 's' || k === 'ד') state.input.brake = true;
       }, { passive: false });
 
