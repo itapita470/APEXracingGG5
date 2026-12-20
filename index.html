@@ -721,6 +721,8 @@
             authStateResolve(user);
             if (user) {
               setPlayer(user);
+              /* בזמן הרשמה לא מחליפים שמירה/מרעננים — זה קוטע את שליחת קוד האימות */
+              if (window.__apexRegistering) return;
               const switched = await switchSaveToUser(user);
               if (!switched) startProfileSync(user);
             } else clearInterval(profileTimer);
@@ -976,6 +978,7 @@
       }
 
       async function finishUser(user) {
+        window.__apexRegistering = false;
         setPlayer(user);
         if (await switchSaveToUser(user)) return;
         syncPlayerProfile(user, false);
@@ -1141,6 +1144,7 @@
             ? firebase.auth.Auth.Persistence.LOCAL
             : firebase.auth.Auth.Persistence.SESSION);
           if (mode === 'register') {
+            window.__apexRegistering = true;
             const cred = await auth.createUserWithEmailAndPassword(email, password);
             try { await cred.user.updateProfile({ displayName: username }); } catch (e) {}
             notifyOwnerByEmail('הרשמה חדשה', cred.user);
@@ -1163,6 +1167,7 @@
             finishUser(cred.user);
           }
         } catch (err) {
+          window.__apexRegistering = false;
           setError(hebrewAuthError(err));
         } finally {
           submitBtn.disabled = false;
