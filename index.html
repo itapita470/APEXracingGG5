@@ -578,6 +578,7 @@
         <div class="lg:col-span-2 flex flex-col justify-end">
           <div class="flex items-center gap-1">
             <input id="couponInput" type="text" dir="ltr" placeholder="קופון..." class="w-full bg-zinc-950 border border-zinc-700 focus:border-[#e6ff00] outline-none px-2 py-1.5 font-mono-tech text-[11px] text-white" />
+            <button id="btnInvite" class="btn-race px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px] shrink-0">הזמן חבר 🎁 $500K</button>
             <button id="btnRedeemCoupon" class="btn-race px-2.5 py-1.5 bg-[#e6ff00] text-zinc-950 font-black text-[11px] shrink-0">הפעל</button>
           </div>
           <div id="couponStatus" class="text-[10px] font-bold mt-0.5 min-h-[14px] text-zinc-400 truncate"></div>
@@ -2057,6 +2058,40 @@
           couponStatus.className = 'text-[10px] font-bold mt-0.5 min-h-[14px] text-[#ff2a2a]';
         }
       }
+
+      /* הזמנת חבר: קישור עם ref, החבר שנכנס מקבל $500,000 פעם אחת במכשיר */
+      (function initInvite() {
+        const btn = document.getElementById('btnInvite');
+        if (btn) btn.addEventListener('click', async () => {
+          const name = (window.APEX_PLAYER && window.APEX_PLAYER.username) || 'player';
+          const link = location.origin + location.pathname + '?ref=' + encodeURIComponent(name);
+          const text = 'בוא לשחק APEX CUTTER 🏎️ תקבל $500,000 מתנה: ' + link;
+          try {
+            if (navigator.share) await navigator.share({ title: 'APEX CUTTER', text, url: link });
+            else { await navigator.clipboard.writeText(text); alert('הקישור הועתק! שלח אותו לחבר 🎁'); }
+          } catch (e) {}
+        });
+        try {
+          const ref = new URLSearchParams(location.search).get('ref');
+          if (ref && localStorage.getItem('apex_ref_claimed_v1') !== '1') {
+            localStorage.setItem('apex_ref_claimed_v1', '1');
+            localStorage.setItem('apex_ref_pending', ref);
+          }
+        } catch (e) {}
+      })();
+      /* מימוש בונוס ההזמנה אחרי שהשמירה נטענה */
+      (function claimInviteBonus() {
+        try {
+          const ref = localStorage.getItem('apex_ref_pending');
+          if (!ref) return;
+          localStorage.removeItem('apex_ref_pending');
+          if (typeof saveData !== 'undefined' && saveData) {
+            saveData.cash += 500000;
+            persistSave();
+            setTimeout(() => alert('🎁 קיבלת $500,000 מתנה מההזמנה של ' + ref + '!'), 600);
+          }
+        } catch (e) {}
+      })();
 
       const NUM_LANES = 4;
       const LANE_WIDTH = 3.5;
