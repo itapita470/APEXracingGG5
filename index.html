@@ -1744,6 +1744,8 @@
         if (!btn) return;
         if (['btnBoost', 'btnBrake', 'btnLeft', 'btnRight', 'btnHorn'].includes(btn.id)) return;
         if (navigator.vibrate) navigator.vibrate(12);
+        sound.init();
+        sound.playClick();
         btn.classList.remove('btn-pop');
         void btn.offsetWidth;
         btn.classList.add('btn-pop');
