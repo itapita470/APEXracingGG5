@@ -1,0 +1,9 @@
+{
+  "name": "APEX CUTTER",
+  "short_name": "APEX CUTTER",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#ff4d00",
+  "icons": []
+}
