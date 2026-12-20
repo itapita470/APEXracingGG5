@@ -677,6 +677,15 @@
       const GAME_SAVE_KEY = 'apex_cutter_3d_v3';
       const SAVE_OWNER_KEY = 'apex_cutter_save_owner_v3';
       const MIGRATION_KEY = 'apex_cutter_cloud_migration_v3';
+      /* איפוס חד-פעמי של שמירת האורח הישנה שירשה את כסף החשבון */
+      try {
+        if (localStorage.getItem('apex_guest_reset_v1') !== '1') {
+          localStorage.removeItem('apex_cutter_save3_guest');
+          localStorage.removeItem(GAME_SAVE_KEY);
+          if (window.name && window.name.startsWith('apex_cutter_save3_guest:')) window.name = '';
+          localStorage.setItem('apex_guest_reset_v1', '1');
+        }
+      } catch (e) {}
       /* התראת מייל לבעל המשחק בכל התחברות (Web3Forms, חינמי עד 250 בחודש).
          המפתח הוא כינוי ציבורי לכתובת המייל, לא סוד. */
       const WEB3FORMS_ACCESS_KEY = "23aba086-efd6-4d3f-af54-0daf97a76120";
@@ -835,17 +844,7 @@
             if (snap.exists && snap.data().save && snap.data().save._saveOwnerV3 === user.uid) raw = JSON.stringify(snap.data().save);
           } catch (e) {}
         }
-        if (!raw && previousOwner === 'guest') {
-          /* מעבר חד-פעמי: החשבון הראשון יורש את התקדמות האורח שהייתה במכשיר */
-          let migrated = false;
-          try { migrated = localStorage.getItem(MIGRATION_KEY) === '1'; } catch (e) {}
-          if (!migrated) {
-            try {
-              raw = localStorage.getItem(saveKeyFor('guest')) || localStorage.getItem(GAME_SAVE_KEY);
-              localStorage.setItem(MIGRATION_KEY, '1');
-            } catch (e) {}
-          }
-        }
+        /* אין ירושת התקדמות בין אורח לחשבונות — כל משתמש מתחיל ושומר בנפרד */
         if (raw) applySaveFor(user.uid, raw);
         try { localStorage.setItem(SAVE_OWNER_KEY, user.uid); } catch (e) {}
         reloadGame();
@@ -854,12 +853,6 @@
 
       function switchSaveToGuest() {
         if (currentSaveOwner() === 'guest') return false;
-        try {
-          if (!localStorage.getItem(saveKeyFor('guest'))) {
-            const legacy = localStorage.getItem(GAME_SAVE_KEY);
-            if (legacy) localStorage.setItem(saveKeyFor('guest'), legacy);
-          }
-        } catch (e) {}
         try { localStorage.setItem(SAVE_OWNER_KEY, 'guest'); } catch (e) {}
         reloadGame();
         return true;
@@ -1678,12 +1671,6 @@
           if (raw) parsed = JSON.parse(raw);
         } catch (e) {}
 
-        if (!parsed && SAVE_OWNER === 'guest') {
-          try {
-            const legacy = localStorage.getItem('apex_cutter_3d_v3');
-            if (legacy) parsed = JSON.parse(legacy);
-          } catch (e) {}
-        }
         if (!parsed) {
           try {
             if (window.name && window.name.startsWith(STORAGE_KEY + ':')) {
