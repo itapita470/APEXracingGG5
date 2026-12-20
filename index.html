@@ -71,7 +71,7 @@
       transform: translateY(2px) scale(0.97) !important;
       filter: brightness(1.18);
     }
-    /* כפתורים בסגנון MR RACER: מבריקים, מעוגלים, עם שפה תחתונה עבה כמו כפתור תלת־ממדי.
+    /* כפתורים בסגנון משחק מירוצים: מבריקים, מעוגלים, עם שפה תחתונה עבה כמו כפתור תלת־ממדי.
        רק מראה — מיקומים וגדלים לא משתנים. */
     button {
       border-radius: 14px !important;
@@ -437,9 +437,9 @@
     </div>
   </div>
 
-  <!-- מסך פתיחה (Menu) מורחב בסגנון MR RACER עם רכב תלת-ממדי על הבמה -->
+  <!-- מסך פתיחה (Menu) מורחב בסגנון משחק מירוצים עם רכב תלת-ממדי על הבמה -->
   <div id="startScreen" class="fixed inset-0 z-30 flex flex-col justify-between pointer-events-none">
-    <!-- סרגל עליון מלא בסגנון MR RACER -->
+    <!-- סרגל עליון מלא בסגנון משחק מירוצים -->
     <div class="pointer-events-auto w-full bg-[#0b0d12]/92 border-b border-zinc-800 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3 backdrop-blur-md">
       <div class="flex items-center gap-3 sm:gap-4 flex-1 max-w-xl">
         <div class="flex items-center gap-1.5">
@@ -539,7 +539,7 @@
       </div>
     </div>
 
-    <!-- סרגל תחתון רחב בסגנון MR RACER -->
+    <!-- סרגל תחתון רחב בסגנון משחק מירוצים -->
     <div class="pointer-events-auto w-full bg-[#0b0d12]/95 border-t border-zinc-800 px-3 sm:px-8 py-2.5 backdrop-blur-md">
       <div class="max-w-6xl mx-auto grid grid-cols-3 gap-2.5 sm:gap-4 items-center">
         <button id="btnOpenGarage" class="btn-race py-2.5 sm:py-3 cut-corner-sm bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black flex flex-col items-center justify-center border-b-4 border-emerald-800">
@@ -2176,7 +2176,7 @@
           dir.position.set(18, 45, 22);
           scene.add(dir);
 
-          function createMrRacerRoadTexture() {
+          function createRoadTexture() {
             const c = document.createElement('canvas');
             c.width = 1024;
             c.height = 1024;
@@ -2258,7 +2258,7 @@
             return tex;
           }
 
-          const roadTex = createMrRacerRoadTexture();
+          const roadTex = createRoadTexture();
           const grassTex = createGrassTexture();
 
           matRoad = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.78, metalness: 0.08 });
