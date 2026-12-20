@@ -1610,7 +1610,10 @@
         { id: 'OMEGA_PROTOTYPE', name: 'OMEGA QUANTUM X', tag: 'אב-טיפוס על', price: 18000, accel: 6.2, maxKmh: 470, handling: 19.0, cashMult: 2.5, hood: '#18181b', trim: '#a3e635', desc: 'המכונית המהירה בעולם עם היגוי מיידי (+150% כסף)' },
         { id: 'APEX_HYPER_GT', name: 'VALKYRIE GTR-X', tag: 'ספורט קיצוני', price: 35000, accel: 7.5, maxKmh: 540, handling: 21.0, cashMult: 3.2, hood: '#ff1e42', trim: '#00f0ff', desc: 'מכונית ספורט מטורפת עם כנף אחורית והאצה הדרגתית (+220% כסף)' },
         { id: 'ROSSO_TAURUS_V12', name: 'ROSSO TAURUS V12', tag: 'אקזוטית איטלקית', price: 55000, accel: 8.5, maxKmh: 580, handling: 22.5, cashMult: 3.8, hood: '#dc2626', trim: '#facc15', desc: 'עיצוב אקזוטי חד עם מנוע V12 צורח (+280% כסף)' },
-        { id: 'SUPERFAST_812_V12', name: 'SUPERFAST 812 V12', tag: 'גראן טוריסמו V12', price: 75000, accel: 9.6, maxKmh: 620, handling: 24.0, cashMult: 4.5, hood: '#b91c1c', trim: '#e2e8f0', desc: 'קופה איטלקית אדומה עם 800 כ״ס (+350% כסף)' }
+        { id: 'SUPERFAST_812_V12', name: 'SUPERFAST 812 V12', tag: 'גראן טוריסמו V12', price: 75000, accel: 9.6, maxKmh: 620, handling: 24.0, cashMult: 4.5, hood: '#b91c1c', trim: '#e2e8f0', desc: 'קופה איטלקית אדומה עם 800 כ״ס (+350% כסף)' },
+        { id: 'CYBER_ROADSTER', name: 'CYBER ROADSTER', tag: 'רודסטר שטוחה פתוחה', price: 100000, accel: 10.4, maxKmh: 660, handling: 25.5, cashMult: 5.2, hood: '#e11d2e', trim: '#111827', desc: 'רודסטר אדומה שטוחה ופתוחה כמו בתמונה, האצה הדרגתית עד מהירות מטורפת (+420% כסף)' },
+        { id: 'AERO_FLATLINE', name: 'AERO FLATLINE GT', tag: 'ספורט שטוחה קיצונית', price: 140000, accel: 11.4, maxKmh: 710, handling: 27.0, cashMult: 6.0, hood: '#7c3aed', trim: '#22d3ee', desc: 'מרכב שטוח כמו חץ עם כנף ענקית, מטפסת במהירות בהדרגה (+500% כסף)' },
+        { id: 'NEON_VIPER_X', name: 'NEON VIPER X', tag: 'מפלצת שטוחה משוגעת', price: 200000, accel: 12.4, maxKmh: 760, handling: 28.5, cashMult: 7.0, hood: '#052e16', trim: '#a3e635', desc: 'הכי שטוחה והכי משוגעת במוסך, האצה הדרגתית עד 760 קמ״ש (+600% כסף)' }
       ];
 
       const MAX_BP_TIER = 30;
@@ -2660,8 +2663,8 @@
           </svg>
         `;
 
-        const speedPct = Math.min(100, Math.round((car.maxKmh / 620) * 100));
-        const accelPct = Math.min(100, Math.round((car.accel / 10) * 100));
+        const speedPct = Math.min(100, Math.round((car.maxKmh / 760) * 100));
+        const accelPct = Math.min(100, Math.round((car.accel / 13) * 100));
         const handPct = Math.min(100, Math.round((car.handling / 25) * 100));
 
         garageCarsGrid.innerHTML = `
@@ -3524,6 +3527,8 @@
               /* לחיצה חזקה: האצה מלאה כמו קודם */
               const realisticBoostFactor = isRealistic ? 1.85 : 1.0;
               p.speed += activeCar.accel * accelMult * 0.34 * realisticBoostFactor * (0.55 + 0.45 * throttle) * dt;
+              /* תקרה לפי הרכב: מטפסים בהדרגה עד המהירות המרבית, לא קופצים אליה */
+              p.speed = Math.min(p.speed, activeCar.maxKmh / 3.6);
             }
             p.pitchAngle += (0.025 * throttle - p.pitchAngle) * Math.min(1, 6 * dt);
           } else {
