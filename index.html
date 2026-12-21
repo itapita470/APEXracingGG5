@@ -3728,6 +3728,11 @@
               window.__apexRedrawPlate();
               const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.36), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
               plate.position.set(0, 0.62, 2.62); plate.name = 'namePlate'; g.add(plate);
+              const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.18), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.4, roughness: 0.8 }));
+              bumper.position.set(0.15, 0.35, -2.45); bumper.rotation.z = 0.22; bumper.visible = false; g.add(bumper); window.__apexBumper = bumper;
+              const sparks = new THREE.Group();
+              for (let i = 0; i < 26; i++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffcc00 : 0xff6600 })); sp.position.set((Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.5, -2.5 - Math.random() * 0.4); sparks.add(sp); }
+              sparks.visible = false; g.add(sparks); window.__apexSparks = sparks;
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
               gx.clearRect(0,0,512,256);
@@ -3748,7 +3753,7 @@
             }
             window.__apexShopPartsTick = function() {
               const o = saveData.shopOwned || [];
-              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
+              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? !!window.__apexDamage : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
             if (window.__apexSpoiler) {
               window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
@@ -5247,15 +5252,14 @@
               const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
               if (relKmh < 45 && !t.bumped) {
                 t.bumped = true;
-                window.__apexDamage = (window.__apexDamage || 0) + 1;
+                window.__apexDamage = 1; if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 1400; }
                 p.speed = Math.max(0, (t.speed || 0) * 0.6);
                 p.x += (p.x < t.x ? -1 : 1) * 0.9;
                 state.shakeTime = 0.35; state.shakeIntensity = 0.45;
                 if (navigator.vibrate) navigator.vibrate(80);
                 if (window.__apexSmoke) window.__apexSmoke.visible = true;
                 const hc = document.getElementById('hornCooldown');
-                if (hc) { hc.textContent = '💥 פגיעה קלה! נזק לרכב ' + window.__apexDamage + '/3'; hc.classList.remove('hidden'); setTimeout(() => hc.classList.add('hidden'), 1800); }
-                if (window.__apexDamage >= 3) { triggerCrash('הרכב נהרס מהפגיעות!'); }
+                if (hc) { hc.textContent = '💥 פגיעה קלה! הפגוש נשבר'; hc.classList.remove('hidden'); setTimeout(() => hc.classList.add('hidden'), 1800); }
                 return;
               }
               if (!t.bumped) { triggerCrash('התנגשת ברכב אחר בכביש!'); return; }
