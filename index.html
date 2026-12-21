@@ -2093,7 +2093,7 @@
           return `<div class="shop-card-3d bg-zinc-900/90 border ${equipped ? 'border-[#e6ff00]' : 'border-zinc-700'} p-3 text-center">
             <div class="text-3xl mb-1">${it.icon}</div>
             <div class="font-black text-white text-sm mb-1">${it.name}</div>
-            <button data-shop="${it.id}" class="btn-race w-full py-1.5 font-black text-sm ${equipped ? 'bg-[#e6ff00] text-zinc-950' : owned ? 'bg-sky-500 text-white' : 'bg-emerald-500 text-zinc-950'}">${equipped ? 'בשימוש ✓' : owned ? 'הפעל' : '$' + it.price.toLocaleString()}</button>
+            <button data-shop="${it.id}" class="btn-race w-full py-1.5 font-black text-sm ${equipped ? 'bg-[#e6ff00] text-zinc-950' : owned ? 'bg-sky-500 text-white' : 'bg-emerald-500 text-zinc-950'}">${equipped ? 'בשימוש ✓ (לחץ להסרה)' : owned ? 'הפעל' : '$' + it.price.toLocaleString()}</button>
           </div>`;
         }).join('');
         grid.querySelectorAll('[data-shop]').forEach(btn => btn.addEventListener('click', () => buyShopItem(btn.dataset.shop)));
@@ -2107,11 +2107,12 @@
           if (id === 'hearts3') { if (saveData.hearts >= MAX_HEARTS + 3) { saveData.cash += it.price; alert('כבר יש לך מקסימום לבבות ❤️'); } else saveData.hearts += 1; }
           else shopOwned().push(id);
         }
-        if (id.startsWith('horn_')) saveData.hornEquipped = id;
-        else if (id.startsWith('skin_') || id.startsWith('spray_')) saveData.shopEquipped = id;
+        if (id.startsWith('horn_')) saveData.hornEquipped = saveData.hornEquipped === id ? null : id;
+        else if (id.startsWith('skin_') || id.startsWith('spray_')) saveData.shopEquipped = saveData.shopEquipped === id ? null : id;
         persistSave();
         if (typeof syncMenuUI === 'function') syncMenuUI();
         if (typeof applyMapTheme === 'function') applyMapTheme();
+        if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
         renderShop();
       }
       (function initBpDrag() {
