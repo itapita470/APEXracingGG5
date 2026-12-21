@@ -2525,7 +2525,7 @@
           clone.scale.setScalar(1.02);
           group.add(clone);
           [-1, 1].forEach(side => {
-            const blink = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.09), blinkMat);
+            const blink = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.11), blinkMat);
             blink.name = side < 0 ? 'blinkLeft' : 'blinkRight';
             blink.visible = false;
             blink.position.set(side * (w * 0.46), 0.85, l * 0.5 + 0.03);
@@ -3242,24 +3242,24 @@
                 const pants = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
                 const skin = new THREE.MeshStandardMaterial({ color: 0xe8b08a, roughness: 0.7 });
                 const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.62, 12), jacket);
-                torso.position.set(0, 1.02, 0.08); torso.rotation.x = 0.18; rider.add(torso);
+                torso.name='rTorso'; torso.position.set(0, 1.05, 0.05); torso.rotation.x = 0.12; rider.add(torso);
                 const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 14), skin);
-                head.position.set(0, 1.52, -0.02); rider.add(head);
+                head.name='rHead'; head.position.set(0, 1.56, -0.02); rider.add(head);
                 const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
                   new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
                 helmet.position.copy(head.position); helmet.position.y += 0.02; rider.add(helmet);
                 [-1, 1].forEach(side => {
                   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 8), jacket);
-                  arm.position.set(side * 0.27, 1.08, -0.22);
+                  arm.name = side < 0 ? 'rArmL' : 'rArmR'; arm.position.set(side * 0.26, 1.12, -0.28);
                   arm.rotation.x = 1.05; arm.rotation.z = side * 0.35; rider.add(arm);
                   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.66, 8), pants);
-                  leg.position.set(side * 0.14, 0.48, 0.05);
+                  leg.name = side < 0 ? 'rLegL' : 'rLegR'; leg.position.set(side * 0.13, 0.52, side < 0 ? -0.12 : 0.18);
                   leg.rotation.x = 0.25; rider.add(leg);
                   const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.27),
                     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
-                  shoe.position.set(side * 0.14, 0.16, -0.04); rider.add(shoe);
+                  shoe.name = side < 0 ? 'rShoeL' : 'rShoeR'; shoe.position.set(side * 0.1, 0.2, side < 0 ? -0.22 : 0.28); rider.add(shoe);
                 });
-                rider.position.set(0, 0, 0.1);
+                rider.position.set(0, 0.02, 0.05); rider.scale.setScalar(1.05);
                 window.__apexRider = rider;
                 exteriorCarMesh.add(rider);
               }
@@ -5474,12 +5474,12 @@
                   if (!window.__apexPlayerLights) {
                     const g = new THREE.Group();
                     [-1, 1].forEach(side => {
-                      const brake = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.08), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
+                      const brake = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.1), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
                       brake.name = side < 0 ? 'pBrakeLeft' : 'pBrakeRight';
-                      brake.position.set(side * 0.58, 0.68, 2.14); g.add(brake);
-                      const blink = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.09), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+                      brake.position.set(side * 0.58, 0.72, 2.66); g.add(brake);
+                      const blink = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.11), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
                       blink.name = side < 0 ? 'pBlinkLeft' : 'pBlinkRight';
-                      blink.position.set(side * 0.86, 0.68, 2.14); blink.visible = false; g.add(blink);
+                      blink.position.set(side * 0.9, 0.72, 2.66); blink.visible = false; g.add(blink);
                     });
                     window.__apexPlayerLights = g;
                     exteriorCarMesh.add(g);
