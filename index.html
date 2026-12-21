@@ -3885,7 +3885,7 @@
         bpTiersGrid.querySelectorAll('[data-equip-skin]').forEach(btn => {
           btn.addEventListener('click', () => {
             sound.init();
-            saveData.equippedSkin = btn.dataset.equipSkin;
+            saveData.equippedSkin = btn.dataset.equipSkin; delete saveData.carColor; if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
             persistSave();
             syncMenuUI();
             renderBattlePassModal();
