@@ -3210,8 +3210,15 @@
               if (isBike && window.__apexRiderModel && !window.__apexRider && typeof exteriorCarMesh !== 'undefined') {
                 const rider = window.__apexRiderModel.clone(true);
                 rider.scale.setScalar(0.85);
-                rider.position.set(0, 0.02, 0.05);
                 rider.rotation.y = Math.PI;
+                const rBox = new THREE.Box3().setFromObject(rider);
+                const rCenter = rBox.getCenter(new THREE.Vector3());
+                rider.position.set(-rCenter.x, -rBox.min.y + 0.12, -rCenter.z);
+                rider.traverse(o => {
+                  const n = (o.name || '').toLowerCase();
+                  if (n.includes('leftarm') || n.includes('arm_l') || n === 'leftupperarm') o.rotation.z = 0.9;
+                  if (n.includes('rightarm') || n.includes('arm_r') || n === 'rightupperarm') o.rotation.z = -0.9;
+                });
                 window.__apexRider = rider;
                 exteriorCarMesh.add(rider);
               }
