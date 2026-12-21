@@ -3204,6 +3204,18 @@
           window.__apexRefreshCarModel = function() {
             const want = window.__apexModelForCar();
             if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
+            (function riderTick() {
+              const isBike = typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().bike;
+              if (isBike && window.__apexRiderModel && !window.__apexRider && typeof exteriorCarMesh !== 'undefined') {
+                const rider = window.__apexRiderModel.clone(true);
+                rider.scale.setScalar(0.92);
+                rider.position.set(0, 0.28, 0.25);
+                rider.rotation.y = Math.PI;
+                window.__apexRider = rider;
+                exteriorCarMesh.add(rider);
+              }
+              if (window.__apexRider) window.__apexRider.visible = !!isBike;
+            })();
             let any = false;
             Object.keys(window.__apexCarModels).forEach(k => {
               const m = window.__apexCarModels[k];
@@ -3213,7 +3225,7 @@
             if (any) {
               window.__apexRealCarLoaded = true;
               exteriorCarMesh.children.forEach(ch => {
-                if (ch !== shadowMesh && ch !== window.__apexSpoiler && ch !== window.__apexPlayerLights && !Object.values(window.__apexCarModels).includes(ch)) ch.visible = false;
+                if (ch !== shadowMesh && ch !== window.__apexSpoiler && ch !== window.__apexPlayerLights && ch !== window.__apexRider && !Object.values(window.__apexCarModels).includes(ch)) ch.visible = false;
               });
               const kmh = (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().maxKmh) || 260;
               const squash = Math.max(0.78, 1.04 - kmh / 2200);
@@ -3264,6 +3276,7 @@
             }, undefined, () => {});
             /* איש ריאליסטי לתדלוק (CC BY 4.0, polyfork.dev) */
             gltfLoader.load('https://polyfork.dev/cdn/traveller-92f20c.glb', gltf => {
+              window.__apexRiderModel = gltf.scene;
               if (window.__apexFuelPerson) {
                 window.__apexFuelPerson.children.slice().forEach(ch => {
                   if (ch.name !== 'fuelHose') window.__apexFuelPerson.remove(ch);
@@ -5353,13 +5366,18 @@
             }
           } else if (state.cameraMode === 'POV') {
             if (window.__apexNozzle) window.__apexNozzle.visible = false;
+            const isBikePov = getActiveCar().bike;
             if (cockpitRig) {
-              cockpitRig.visible = true;
+              cockpitRig.visible = !isBikePov;
               cockpitRig.position.set(p.x + shakeX, p.pitchAngle * 0.35 + shakeY, 0);
               cockpitRig.rotation.z = p.rollAngle;
               cockpitRig.rotation.x = p.pitchAngle * 0.45;
             }
-            if (exteriorCarMesh) exteriorCarMesh.visible = false;
+            if (exteriorCarMesh) exteriorCarMesh.visible = isBikePov;
+            if (isBikePov && exteriorCarMesh) {
+              exteriorCarMesh.position.set(p.x, -0.55, -0.9);
+              exteriorCarMesh.rotation.set(0, 0, p.rollAngle);
+            }
             camera.fov = state.isBoosting ? 82 : 74;
             camera.updateProjectionMatrix();
             camera.position.set(p.x + shakeX, 1.14 + shakeY, -0.15);
