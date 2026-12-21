@@ -5494,10 +5494,10 @@
                     [-1, 1].forEach(side => {
                       const brake = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.1), new THREE.MeshBasicMaterial({ color: 0x7f1d1d }));
                       brake.name = side < 0 ? 'pBrakeLeft' : 'pBrakeRight';
-                      brake.position.set(side * 0.58, 0.72, 2.66); g.add(brake);
+                      brake.position.set(side * 0.52, 0.66, 2.32); g.add(brake);
                       const blink = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.11), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
                       blink.name = side < 0 ? 'pBlinkLeft' : 'pBlinkRight';
-                      blink.position.set(side * 0.9, 0.72, 2.66); blink.visible = false; g.add(blink);
+                      blink.position.set(side * 0.82, 0.66, 2.32); blink.visible = false; g.add(blink);
                     });
                     window.__apexPlayerLights = g;
                     exteriorCarMesh.add(g);
@@ -5533,8 +5533,7 @@
                       if (m.material.opacity < 0.05) m.visible = false;
                     });
                   })();
-                  try { const curM = window.__apexCarModels && window.__apexCarModels[window.__apexModelForCar()]; if (curM) { const bb = new THREE.Box3().setFromObject(curM); const sz = bb.getSize(new THREE.Vector3()); window.__apexPlayerLights.children.forEach(c => { const side = c.name.endsWith('Left') ? -1 : 1; c.position.z = bb.max.z + 0.02; c.position.y = Math.max(0.35, sz.y * 0.42); c.position.x = side * (c.name.startsWith('pBlink') ? sz.x * 0.46 : sz.x * 0.3); }); } } catch (e) {}
-                  const braking = !!(state.input && state.input.brake);
+                                    const braking = !!(state.input && state.input.brake);
                   const blinkOn = Math.floor(performance.now() / 260) % 2 === 0;
                   window.__apexPlayerLights.children.forEach(c => {
                     if (c.name.startsWith('pBrake')) { c.material.color.set(braking ? 0xff0000 : 0x991b1b); c.scale.set(1, 1, 1); }
