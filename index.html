@@ -2400,8 +2400,8 @@
       (function initFloatingUi() {
         ['btnColorPrev','btnColorNext'].forEach(id => { const b = document.getElementById(id); if (b) document.body.appendChild(b); });
         const prev = document.getElementById('btnColorPrev'), next = document.getElementById('btnColorNext');
-        if (prev) prev.style.cssText = 'position:fixed;right:12px;top:30%;z-index:90;width:56px;height:56px;border-radius:50%;background:#111827;color:#fff;font-size:24px;font-weight:900;border:2px solid #4b5563;';
-        if (next) next.style.cssText = 'position:fixed;left:12px;top:30%;z-index:90;width:56px;height:56px;border-radius:50%;background:#111827;color:#fff;font-size:24px;font-weight:900;border:2px solid #4b5563;';
+        if (prev) prev.style.cssText = 'position:fixed;right:12px;top:30%;z-index:90;width:78px;height:78px;border-radius:50%;background:#111827;color:#fff;font-size:34px;font-weight:900;border:2px solid #4b5563;';
+        if (next) next.style.cssText = 'position:fixed;left:12px;top:30%;z-index:90;width:78px;height:78px;border-radius:50%;background:#111827;color:#fff;font-size:34px;font-weight:900;border:2px solid #4b5563;';
         const speedo = document.querySelector('#hudSpeed')?.closest('div.flex');
         if (speedo) { document.body.appendChild(speedo); speedo.id = 'bigSpeedo'; }
         setInterval(() => {
@@ -5308,7 +5308,7 @@
               const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
               if (relKmh < 25 && !t.bumped) {
                 t.bumped = true;
-                window.__apexDamage = (window.__apexDamage || 0) + 1; if (window.__apexDamage >= 5) { const cf = document.getElementById('crashFlash'); if (cf) { cf.classList.remove('hidden'); cf.style.opacity = '1'; } if (navigator.vibrate) navigator.vibrate([200,80,300]); triggerCrash('💥 הרכבים התפוצצו מהנזק!'); return; } if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
+                window.__apexDamage = (window.__apexDamage || 0) + 1; if (window.__apexDamage >= 3) { const cf = document.getElementById('crashFlash'); if (cf) { cf.classList.remove('hidden'); cf.style.opacity = '1'; } if (navigator.vibrate) navigator.vibrate([200,80,300]); triggerCrash('💥 הרכבים התפוצצו מהנזק!'); return; } if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
                 p.speed = Math.max(0, (t.speed || 0) * 0.6);
                 p.x += (p.x < t.x ? -1 : 1) * 0.9;
                 state.shakeTime = 0.35; state.shakeIntensity = 0.45;
