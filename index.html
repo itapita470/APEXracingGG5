@@ -2551,11 +2551,14 @@
           win.position.set(0, 1.95, 0);
           group.add(win);
         } else if (window.__apexTrafficModel) {
-          const clone = window.__apexTrafficModel.clone(true);
+          const trafficSrc = (window.__apexTrafficModels && window.__apexTrafficModels.length)
+            ? window.__apexTrafficModels[Math.floor(Math.random() * window.__apexTrafficModels.length)]
+            : window.__apexTrafficModel;
+          const clone = trafficSrc.clone(true);
           clone.traverse(o => {
             if (o.isMesh && o.material && o.material.color) {
               const c = o.material.color;
-              if (c.b > 0.35 && c.b > c.r * 1.25 && c.b > c.g * 1.1) {
+              if (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.18) {
                 o.material = o.material.clone();
                 o.material.color.set(colorHex);
               }
@@ -3286,9 +3289,13 @@
               window.__apexRefreshCarModel();
             };
             /* מכונית תנועה יומיומית אמיתית בתלת־ממד (האצ'בק קטנה, CC BY 4.0, polyfork.dev) */
-            gltfLoader.load('https://polyfork.dev/cdn/small-hatchback-car-7e8ab3.glb', gltf => {
-              window.__apexTrafficModel = gltf.scene;
-            }, undefined, () => {});
+            window.__apexTrafficModels = [];
+            ['small-hatchback-car-7e8ab3','town-car-56eeb6','saloon-car-06e7d9','muscle-car-60s-524d46','pickup-truck-a34bf2','scout-jeep-c02efe'].forEach(n => {
+              gltfLoader.load('https://polyfork.dev/cdn/' + n + '.glb', gltf => {
+                window.__apexTrafficModels.push(gltf.scene);
+                window.__apexTrafficModel = gltf.scene;
+              }, undefined, () => {});
+            });
             /* משאית אמיתית בתלת־ממד (CC BY 4.0, polyfork.dev) */
             gltfLoader.load('https://polyfork.dev/cdn/six-wheel-utility-truck-c8f599.glb', gltf => {
               window.__apexTruckModel = gltf.scene;
@@ -4086,7 +4093,7 @@
         });
       });
 
-      const CAR_COLORS = ['#f1f5f9','#e2e8f0','#94a3b8','#475569','#1e293b','#2563eb','#b91c1c','#0f766e','#f8fafc','#cbd5e1','#111827','#7c2d12','#065f46','#7e22ce','#be185d','#a16207','#0e7490','#3f6212']; /* צבעים יומיומיים */
+      const CAR_COLORS = ['#f1f5f9','#e2e8f0','#94a3b8','#475569','#1e293b','#2563eb','#b91c1c','#0f766e','#f8fafc','#cbd5e1','#111827','#7c2d12','#065f46','#7e22ce','#be185d','#a16207','#0e7490','#3f6212','#f97316','#eab308','#22c55e','#06b6d4','#ec4899','#8b5cf6','#78350f','#164e63','#881337','#365314','#1e3a8a','#fda4af']; /* צבעים יומיומיים */
 
       function spawnTrafficWave() {
         const lanes = [0, 1, 2, 3];
