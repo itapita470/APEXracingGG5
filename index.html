@@ -3688,7 +3688,7 @@
           btnHtml = `<button data-buy-car="${car.id}" ${canAfford ? '' : 'disabled'} class="btn-race w-full font-mono-tech text-sm py-3 ${canAfford ? 'bg-[#ff4d00] hover:bg-[#ff5e1a] text-zinc-950' : 'bg-zinc-900 text-zinc-500 border border-zinc-800 cursor-not-allowed'} font-black">רכוש ב-$${car.price.toLocaleString()}</button>`;
         }
 
-        const previewSvg = `
+        const previewSvg = car.bike ? `<div style="font-size:110px;line-height:1;text-align:center;">${car.id === 'BIKE_HOVER' ? '🛴' : '🏍️'}</div>` : `
           <svg viewBox="0 0 220 90" class="w-full h-36 sm:h-44 drop-shadow-[0_12px_20px_rgba(0,0,0,0.85)]">
             <ellipse cx="110" cy="78" rx="92" ry="7" fill="rgba(0,0,0,0.65)" />
             <polygon points="16,42 28,42 32,52 14,52" fill="${trimColor}" />
