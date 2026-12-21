@@ -3397,7 +3397,9 @@
                 host.style.display = 'block';
                 host.innerHTML = '';
                 if (window.__apexGarageRaf) cancelAnimationFrame(window.__apexGarageRaf);
+                if (window.__apexGarageRenderer) { window.__apexGarageRenderer.dispose(); if (window.__apexGarageRenderer.forceContextLoss) window.__apexGarageRenderer.forceContextLoss(); }
                 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                window.__apexGarageRenderer = r;
                 r.setSize(host.clientWidth || 320, 210);
                 host.appendChild(r.domElement);
                 const sc = new THREE.Scene();
@@ -3417,7 +3419,7 @@
                 window.addEventListener('pointerup', () => dragging = false);
                 r.domElement.addEventListener('pointermove', e => { if (dragging) { dragA += (e.clientX - lastX) * 0.02; lastX = e.clientX; } });
                 const tick = () => {
-                  if (!document.body.contains(host)) { r.dispose(); return; }
+                  if (!document.body.contains(host)) { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); return; }
                   if (!dragging) dragA += 0.012;
                   wrap.rotation.y = (def.rotY || 0) + dragA;
                   r.render(sc, cam);
