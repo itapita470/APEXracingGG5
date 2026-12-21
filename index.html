@@ -1802,6 +1802,13 @@
             osc.connect(og); og.connect(out);
             osc.start(t0); osc.stop(t0 + 0.1);
           }
+          try {
+            const shout = new SpeechSynthesisUtterance('מי לימד אותך לנהוג!');
+            shout.lang = 'he-IL'; shout.rate = 1.25; shout.pitch = 1.7; shout.volume = 1;
+            const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.startsWith('he'));
+            if (v) shout.voice = v;
+            speechSynthesis.cancel(); speechSynthesis.speak(shout);
+          } catch (e) {}
           /* צרחה אנושית: קול עם פורמנטים ונשימה, לא חריקה */
           const screamStart = now + 0.04;
           const screamDur = 0.95;
