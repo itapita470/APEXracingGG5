@@ -245,7 +245,7 @@
     #garageCarsGrid > div > div:first-child { border-radius: 22px !important; border: 1px solid rgba(125,211,252,.35) !important; background: radial-gradient(ellipse at 50% 85%, rgba(56,189,248,.35), transparent 55%), linear-gradient(180deg,#1e293b,#020617) !important; box-shadow: inset 0 -30px 50px rgba(0,0,0,.7), 0 18px 40px rgba(0,0,0,.5); }
     #garageCarsGrid > div > div:last-child { border-radius: 22px !important; background: linear-gradient(165deg, rgba(255,255,255,.09), rgba(255,255,255,.02)) !important; border: 1px solid rgba(255,255,255,.18) !important; box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.2); }
     #garageCarsGrid .car-turntable-spin { filter: drop-shadow(0 22px 18px rgba(0,0,0,.75)); }
-    #btnGaragePrev, #btnGarageNext { border-radius: 50% !important; width: 52px !important; height: 52px !important; background: linear-gradient(160deg,#334155,#0f172a) !important; box-shadow: 0 8px 0 #020617, 0 14px 24px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.35); }
+    #btnGaragePrev, #btnGarageNext { z-index: 60 !important; pointer-events: auto !important; touch-action: manipulation; border-radius: 50% !important; width: 52px !important; height: 52px !important; background: linear-gradient(160deg,#334155,#0f172a) !important; box-shadow: 0 8px 0 #020617, 0 14px 24px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.35); }
     /* מוסך באמצע המסך */
     #garageScreen { background: rgba(2,6,12,.88) !important; align-items: center !important; justify-content: center !important; padding: 16px !important; }
     #garageScreen .carbon-panel { max-height: 92vh; width: 100%; border-radius: 28px; overflow-y: auto; }
@@ -2130,7 +2130,8 @@
           if (window.__apexRedrawPlate) window.__apexRedrawPlate();
         }
         if (!Array.isArray(saveData.shopOff)) saveData.shopOff = [];
-        if (['plate','spoiler','wheels','tank','trail_rainbow'].includes(id) && shopOwned().includes(id)) {
+        if (id === 'plate') saveData.shopOff = (saveData.shopOff || []).filter(x => x !== 'plate');
+        else if (['spoiler','wheels','tank','trail_rainbow'].includes(id) && shopOwned().includes(id)) {
           saveData.shopOff = saveData.shopOff.includes(id) ? saveData.shopOff.filter(x => x !== id) : [...saveData.shopOff, id];
         }
         if (id.startsWith('horn_')) saveData.hornEquipped = saveData.hornEquipped === id ? null : id;
@@ -3725,8 +3726,8 @@
                 plateTex.needsUpdate = true;
               };
               window.__apexRedrawPlate();
-              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.24), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
-              plate.position.set(0, 0.52, 2.22); g.add(plate);
+              const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.3), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
+              plate.position.set(0, 0.55, 2.28); plate.name = 'namePlate'; g.add(plate);
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
               gx.clearRect(0,0,512,256);
@@ -3747,10 +3748,10 @@
             }
             window.__apexShopPartsTick = function() {
               const o = saveData.shopOwned || [];
-              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? (o.includes('plate') && !(saveData.shopOff||[]).includes('plate')) : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
+              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
             if (window.__apexSpoiler) {
-              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? owned.includes('plate') : owned.includes('spoiler'); });
+              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
             }
           } catch (e) {}
         })();
@@ -3985,16 +3986,16 @@
         })(0);
         const btnNext = document.getElementById('btnGarageNext');
         if (btnPrev) {
-          btnPrev.addEventListener('pointerdown', e => { e.stopPropagation(); });
-          btnPrev.addEventListener('click', e => { e.stopPropagation();
+          btnPrev.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); sound.init(); garagePreviewIndex = (garagePreviewIndex - 1 + GARAGE_CARS.length) % GARAGE_CARS.length; renderGarageModal(); });
+          btnPrev.addEventListener('click', e => { e.stopPropagation(); return;
             sound.init();
             garagePreviewIndex = (garagePreviewIndex - 1 + GARAGE_CARS.length) % GARAGE_CARS.length;
             renderGarageModal();
           });
         }
         if (btnNext) {
-          btnNext.addEventListener('pointerdown', e => { e.stopPropagation(); });
-          btnNext.addEventListener('click', e => { e.stopPropagation();
+          btnNext.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); sound.init(); garagePreviewIndex = (garagePreviewIndex + 1) % GARAGE_CARS.length; renderGarageModal(); });
+          btnNext.addEventListener('click', e => { e.stopPropagation(); return;
             sound.init();
             garagePreviewIndex = (garagePreviewIndex + 1) % GARAGE_CARS.length;
             renderGarageModal();
