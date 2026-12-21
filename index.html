@@ -2130,7 +2130,8 @@
           if (window.__apexRedrawPlate) window.__apexRedrawPlate();
         }
         if (!Array.isArray(saveData.shopOff)) saveData.shopOff = [];
-        if (['plate','spoiler','wheels','tank','trail_rainbow'].includes(id) && shopOwned().includes(id)) {
+        if (id === 'plate') saveData.shopOff = (saveData.shopOff || []).filter(x => x !== 'plate');
+        else if (['spoiler','wheels','tank','trail_rainbow'].includes(id) && shopOwned().includes(id)) {
           saveData.shopOff = saveData.shopOff.includes(id) ? saveData.shopOff.filter(x => x !== id) : [...saveData.shopOff, id];
         }
         if (id.startsWith('horn_')) saveData.hornEquipped = saveData.hornEquipped === id ? null : id;
@@ -3725,8 +3726,8 @@
                 plateTex.needsUpdate = true;
               };
               window.__apexRedrawPlate();
-              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.24), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
-              plate.position.set(0, 0.52, 2.22); g.add(plate);
+              const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.3), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
+              plate.position.set(0, 0.55, 2.28); plate.name = 'namePlate'; g.add(plate);
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
               gx.clearRect(0,0,512,256);
@@ -3747,10 +3748,10 @@
             }
             window.__apexShopPartsTick = function() {
               const o = saveData.shopOwned || [];
-              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? (o.includes('plate') && !(saveData.shopOff||[]).includes('plate')) : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
+              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
             if (window.__apexSpoiler) {
-              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? owned.includes('plate') : owned.includes('spoiler'); });
+              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
             }
           } catch (e) {}
         })();
