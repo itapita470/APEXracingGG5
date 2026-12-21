@@ -2397,6 +2397,21 @@
         const bn = document.getElementById('btnColorNext');
         if (bn) bn.addEventListener('click', () => step(1));
       })();
+      (function initFloatingUi() {
+        ['btnColorPrev','btnColorNext'].forEach(id => { const b = document.getElementById(id); if (b) document.body.appendChild(b); });
+        const prev = document.getElementById('btnColorPrev'), next = document.getElementById('btnColorNext');
+        if (prev) prev.style.cssText = 'position:fixed;right:12px;top:30%;z-index:90;width:56px;height:56px;border-radius:50%;background:#111827;color:#fff;font-size:24px;font-weight:900;border:2px solid #4b5563;';
+        if (next) next.style.cssText = 'position:fixed;left:12px;top:30%;z-index:90;width:56px;height:56px;border-radius:50%;background:#111827;color:#fff;font-size:24px;font-weight:900;border:2px solid #4b5563;';
+        const speedo = document.querySelector('#hudSpeed')?.closest('div.flex');
+        if (speedo) { document.body.appendChild(speedo); speedo.id = 'bigSpeedo'; }
+        setInterval(() => {
+          const playing = typeof state !== 'undefined' && (state.screen === 'PLAYING' || state.screen === 'PAUSED');
+          if (speedo) speedo.style.cssText = playing ? 'position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:90;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.45);border-radius:20px;padding:8px;' : 'display:none;';
+          const menu = typeof state !== 'undefined' && state.screen === 'MENU';
+          if (prev) prev.style.display = menu ? 'block' : 'none';
+          if (next) next.style.display = menu ? 'block' : 'none';
+        }, 400);
+      })();
       (function initEscButtons() {
         ['battlePassScreen','settingsScreen','shopScreen','garageScreen'].forEach(id => {
           const el = document.getElementById(id);
@@ -3792,7 +3807,7 @@
               exteriorCarMesh.add(g);
             }
             if (!window.__apexPoliceTimer) window.__apexPoliceTimer = setInterval(() => { try { if (state.screen === 'PLAYING' && getActiveCar().bike && Math.abs(state.player.x) < 1.2 && state.player.speed * 3.6 > 60 && (window.__apexMidLaneSince = window.__apexMidLaneSince || Date.now(), Date.now() - window.__apexMidLaneSince > 6000) && !window.__apexPoliceCooldown) { window.__apexPoliceCooldown = true; setTimeout(() => window.__apexPoliceCooldown = false, 60000); state.player.speed = 0; state.player.x = 5.2; state.screen = 'PAUSED'; const chase = document.getElementById('policeChase'); const bike = document.getElementById('policeBike'); if (chase && bike) { chase.classList.remove('hidden'); bike.style.left = '-20%'; requestAnimationFrame(() => bike.style.left = '55%'); setTimeout(() => chase.classList.add('hidden'), 1300); } const ps = document.getElementById('policeStop'); if (ps) ps.classList.remove('hidden'); const ok = document.getElementById('btnPoliceOk'); if (ok) ok.onclick = () => { saveData.cash = Math.max(0, saveData.cash - 500); persistSave(); if (ps) ps.classList.add('hidden'); state.screen = 'PLAYING'; }; } if (!(state.screen === 'PLAYING' && getActiveCar().bike && Math.abs(state.player.x) < 1.2)) window.__apexMidLaneSince = 0; } catch (e) {} }, 500);
-            window.__apexShopPartsTick = function() { const ac = typeof getActiveCar === 'function' ? getActiveCar() : null; if (window.__apexSpoiler && ac) window.__apexSpoiler.children.forEach(c => { if (c.name === 'graffitiDecal') { const side = Math.sign(c.position.x) || 1; if (ac.bike) { c.scale.set(0.45, 0.6, 1); c.position.set(side * 0.42, 0.55, 0); } else { const w = ac.maxKmh > 450 ? 0.9 : 0.95; c.scale.set(ac.maxKmh > 450 ? 0.85 : 1, 1, 1); c.position.set(side * w, 0.52, 0.15); } } }); const isBike = typeof getActiveCar === 'function' && getActiveCar().bike;  if (typeof state !== 'undefined' && state.screen === 'MENU') { window.__apexDamage = 0; if (window.__apexSmoke) window.__apexSmoke.visible = false; }
+            window.__apexShopPartsTick = function() { const ac = typeof getActiveCar === 'function' ? getActiveCar() : null; if (window.__apexSpoiler && ac) window.__apexSpoiler.children.forEach(c => { if (c.name === 'graffitiDecal') { const side = Math.sign(c.position.x) || 1; if (ac.bike) { c.scale.set(0.45, 0.6, 1); c.position.set(side * 0.42, 0.55, 0); } else { const w = ac.maxKmh > 450 ? 0.84 : 0.92; c.scale.set(ac.maxKmh > 450 ? 0.75 : 0.95, 0.9, 1); c.position.set(side * w, 0.52, 0.15); } } }); const isBike = typeof getActiveCar === 'function' && getActiveCar().bike;  if (typeof state !== 'undefined' && state.screen === 'MENU') { window.__apexDamage = 0; if (window.__apexSmoke) window.__apexSmoke.visible = false; }
               const o = saveData.shopOwned || [];
               if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? (!isBike && !!window.__apexDamage) : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? (!isBike && o.includes('plate')) : (!isBike && o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
