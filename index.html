@@ -2397,6 +2397,21 @@
         const bn = document.getElementById('btnColorNext');
         if (bn) bn.addEventListener('click', () => step(1));
       })();
+      (function initFloatingUi() {
+        ['btnColorPrev','btnColorNext'].forEach(id => { const b = document.getElementById(id); if (b) document.body.appendChild(b); });
+        const prev = document.getElementById('btnColorPrev'), next = document.getElementById('btnColorNext');
+        if (prev) prev.style.cssText = 'position:fixed;right:12px;top:30%;z-index:90;width:56px;height:56px;border-radius:50%;background:#111827;color:#fff;font-size:24px;font-weight:900;border:2px solid #4b5563;';
+        if (next) next.style.cssText = 'position:fixed;left:12px;top:30%;z-index:90;width:56px;height:56px;border-radius:50%;background:#111827;color:#fff;font-size:24px;font-weight:900;border:2px solid #4b5563;';
+        const speedo = document.querySelector('#hudSpeed')?.closest('div.flex');
+        if (speedo) { document.body.appendChild(speedo); speedo.id = 'bigSpeedo'; }
+        setInterval(() => {
+          const playing = typeof state !== 'undefined' && (state.screen === 'PLAYING' || state.screen === 'PAUSED');
+          if (speedo) speedo.style.cssText = playing ? 'position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:90;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.45);border-radius:20px;padding:8px;' : 'display:none;';
+          const menu = typeof state !== 'undefined' && state.screen === 'MENU';
+          if (prev) prev.style.display = menu ? 'block' : 'none';
+          if (next) next.style.display = menu ? 'block' : 'none';
+        }, 400);
+      })();
       (function initEscButtons() {
         ['battlePassScreen','settingsScreen','shopScreen','garageScreen'].forEach(id => {
           const el = document.getElementById(id);
