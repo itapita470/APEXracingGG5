@@ -3221,6 +3221,17 @@
                 });
                 window.__apexRider = rider;
                 exteriorCarMesh.add(rider);
+                exteriorCarMesh.updateMatrixWorld(true);
+                const bikeModel = window.__apexCarModels[want];
+                if (bikeModel) {
+                  const bBox = new THREE.Box3().setFromObject(bikeModel);
+                  const bCenter = bBox.getCenter(new THREE.Vector3());
+                  const rBox2 = new THREE.Box3().setFromObject(rider);
+                  const rCenter2 = rBox2.getCenter(new THREE.Vector3());
+                  rider.position.x += (bCenter.x - rCenter2.x);
+                  rider.position.z += (bCenter.z - rCenter2.z);
+                  rider.position.y += (bBox.min.y + 0.1 - rBox2.min.y);
+                }
               }
               if (window.__apexRider) window.__apexRider.visible = !!isBike;
             })();
@@ -3352,6 +3363,53 @@
                   gltfLoader.parse(bytes.buffer, '', done, () => {});
                 }).catch(() => {});
               } else gltfLoader.load(def.url, done, undefined, () => {});
+            };
+            window.__apexGarage3d = function(carId) {
+              const def = APEX_MODEL_DEFS[carId];
+              if (!def) return;
+              const start = gltf => {
+                const host = document.getElementById('garageCar3d');
+                if (!host || host.dataset.car !== carId) return;
+                const fb = document.getElementById('garageCarFallback');
+                if (fb) fb.style.display = 'none';
+                host.style.display = 'block';
+                host.innerHTML = '';
+                if (window.__apexGarageRaf) cancelAnimationFrame(window.__apexGarageRaf);
+                const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                r.setSize(host.clientWidth || 320, 210);
+                host.appendChild(r.domElement);
+                const sc = new THREE.Scene();
+                sc.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.25));
+                const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(4, 6, 5); sc.add(dl);
+                const obj = gltf.scene;
+                const box = new THREE.Box3().setFromObject(obj);
+                const size = box.getSize(new THREE.Vector3());
+                const center = box.getCenter(new THREE.Vector3());
+                obj.position.sub(center);
+                const wrap = new THREE.Group(); wrap.add(obj); wrap.rotation.y = def.rotY || 0; sc.add(wrap);
+                const cam = new THREE.PerspectiveCamera(38, (host.clientWidth || 320) / 210, 0.1, 100);
+                const d = Math.max(size.x, size.y, size.z) * 1.6;
+                cam.position.set(0, d * 0.38, d); cam.lookAt(0, 0, 0);
+                let dragA = 0, dragging = false, lastX = 0;
+                r.domElement.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
+                window.addEventListener('pointerup', () => dragging = false);
+                r.domElement.addEventListener('pointermove', e => { if (dragging) { dragA += (e.clientX - lastX) * 0.02; lastX = e.clientX; } });
+                const tick = () => {
+                  if (!document.body.contains(host)) { r.dispose(); return; }
+                  if (!dragging) dragA += 0.012;
+                  wrap.rotation.y = (def.rotY || 0) + dragA;
+                  r.render(sc, cam);
+                  window.__apexGarageRaf = requestAnimationFrame(tick);
+                };
+                tick();
+              };
+              if (def.b64) {
+                fetch(def.url).then(x => x.text()).then(txt => {
+                  const bin = atob(txt.trim()); const bytes = new Uint8Array(bin.length);
+                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  gltfLoader.parse(bytes.buffer, '', start, () => {});
+                }).catch(() => {});
+              } else gltfLoader.load(def.url, start, undefined, () => {});
             };
             window.__apexRefreshCarModel();
           } catch (e) { /* נשארים עם רכב הקופסאות */ }
@@ -3822,7 +3880,7 @@
 
               <div class="relative w-full flex flex-col items-center justify-center my-2 px-10">
                 <div class="w-full max-w-[340px] flex items-center justify-center z-10">
-                  <img id="garageCarThumb" alt="${car.name}" style="width:100%;max-height:190px;object-fit:contain;display:none;">
+                  <div id="garageCar3d" data-car="${car.id}" style="width:100%;height:210px;display:none;"></div>
                   <div id="garageCarFallback">${previewSvg}</div>
                 </div>
                 <div class="turntable-ring w-64 h-7 -mt-3 rounded-[100%] border-2 border-[#e6ff00]/45 bg-gradient-to-r from-transparent via-[#ff4d00]/20 to-transparent shadow-[0_0_25px_rgba(255,77,0,0.25)]"></div>
@@ -3899,14 +3957,9 @@
         `;
 
         const btnPrev = document.getElementById('btnGaragePrev');
-        (function loadThumb(tries) {
-          if (window.__apexCarThumb) {
-            window.__apexCarThumb(car.id, url => {
-              const img = document.getElementById('garageCarThumb');
-              const fb = document.getElementById('garageCarFallback');
-              if (img && img.alt === car.name) { img.src = url; img.style.display = 'block'; if (fb) fb.style.display = 'none'; }
-            });
-          } else if (tries < 20) setTimeout(() => loadThumb(tries + 1), 500);
+        (function loadGarage3d(tries) {
+          if (window.__apexGarage3d) window.__apexGarage3d(car.id);
+          else if (tries < 20) setTimeout(() => loadGarage3d(tries + 1), 500);
         })(0);
         const btnNext = document.getElementById('btnGarageNext');
         if (btnPrev) {
