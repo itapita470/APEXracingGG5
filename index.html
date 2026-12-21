@@ -5244,8 +5244,21 @@
             const overlapZ = carBackZ > playerFrontZ && carFrontZ < playerBackZ;
 
             if (overlapX && overlapZ) {
-              triggerCrash('התנגשת ברכב אחר בכביש!');
-              return;
+              const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
+              if (relKmh < 45 && !t.bumped) {
+                t.bumped = true;
+                window.__apexDamage = (window.__apexDamage || 0) + 1;
+                p.speed = Math.max(0, (t.speed || 0) * 0.6);
+                p.x += (p.x < t.x ? -1 : 1) * 0.9;
+                state.shakeTime = 0.35; state.shakeIntensity = 0.45;
+                if (navigator.vibrate) navigator.vibrate(80);
+                if (window.__apexSmoke) window.__apexSmoke.visible = true;
+                const hc = document.getElementById('hornCooldown');
+                if (hc) { hc.textContent = '💥 פגיעה קלה! נזק לרכב ' + window.__apexDamage + '/3'; hc.classList.remove('hidden'); setTimeout(() => hc.classList.add('hidden'), 1800); }
+                if (window.__apexDamage >= 3) { triggerCrash('הרכב נהרס מהפגיעות!'); }
+                return;
+              }
+              if (!t.bumped) { triggerCrash('התנגשת ברכב אחר בכביש!'); return; }
             }
 
             if (!t.nearMissed && carBackZ > playerFrontZ - 1.2 && carFrontZ < playerBackZ + 1.2) {
