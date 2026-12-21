@@ -1975,11 +1975,12 @@
         { id: 'AERO_FLATLINE', name: 'AERO FLATLINE GT', tag: 'ספורט שטוחה קיצונית', price: 140000, accel: 11.4, maxKmh: 500, handling: 27.0, cashMult: 6.0, hood: '#7c3aed', trim: '#22d3ee', desc: 'מרכב שטוח כמו חץ עם כנף ענקית, מטפסת במהירות בהדרגה (+500% כסף)' },
         { id: 'NEON_VIPER_X', name: 'NEON VIPER X', tag: 'מפלצת שטוחה משוגעת', price: 200000, accel: 12.4, maxKmh: 530, handling: 28.5, cashMult: 7.0, hood: '#052e16', trim: '#a3e635', desc: 'הכי שטוחה והכי משוגעת במוסך, האצה הדרגתית עד 530 קמ״ש (+600% כסף)' },
         { id: 'VOID_ARROW_R', name: 'VOID ARROW R', tag: 'חץ שטוח מהעתיד', price: 280000, accel: 13.2, maxKmh: 560, handling: 30.0, cashMult: 8.0, hood: '#0ea5e9', trim: '#e0f2fe', desc: 'הכי שטוחה והכי מהירה במוסך, מטפסת בהדרגה עד 560 קמ״ש (+700% כסף)' },
-        { id: 'BIKE_TOURING', name: 'TOURING BIKE 🏍️', tag: 'אופנוע משתחל', price: 6000, accel: 5.5, maxKmh: 300, handling: 34, cashMult: 1.6, hood: '#111827', trim: '#f59e0b', bike: true, desc: 'אופנוע צר שמשתחל בין מכוניות בלי להתנגש' },
-        { id: 'BIKE_SIDECAR', name: 'SIDECAR BIKE 🏍️', tag: 'אופנוע עם סירה', price: 15000, accel: 7.0, maxKmh: 380, handling: 36, cashMult: 2.4, hood: '#365314', trim: '#d9f99d', bike: true, desc: 'אופנוע צבאי עם סירה, צר ומהיר בין נתיבים' },
-        { id: 'BIKE_HOVER', name: 'STUNT SCOOTER 🛴', tag: 'קורקינט פעלולים', price: 45000, accel: 9.5, maxKmh: 470, handling: 40, cashMult: 4.0, hood: '#f8fafc', trim: '#ec4899', bike: true, desc: 'קורקינט פעלולים, הכי צר והכי זריז בין מכוניות' },
+        { id: 'BIKE_TOURING', name: 'TOURING BIKE 🏍️', tag: 'אופנוע משתחל', price: 2500, accel: 3.2, maxKmh: 190, handling: 34, cashMult: 1.6, hood: '#111827', trim: '#f59e0b', bike: true, desc: 'אופנוע צר שמשתחל בין מכוניות בלי להתנגש' },
+        { id: 'BIKE_SIDECAR', name: 'SIDECAR BIKE 🏍️', tag: 'אופנוע עם סירה', price: 5000, accel: 3.8, maxKmh: 230, handling: 36, cashMult: 2.4, hood: '#365314', trim: '#d9f99d', bike: true, desc: 'אופנוע צבאי עם סירה, צר ומהיר בין נתיבים' },
+        { id: 'BIKE_HOVER', name: 'STUNT SCOOTER 🛴', tag: 'קורקינט פעלולים', price: 900, accel: 2.0, maxKmh: 130, handling: 40, cashMult: 4.0, hood: '#f8fafc', trim: '#ec4899', bike: true, desc: 'קורקינט פעלולים, הכי צר והכי זריז בין מכוניות' },
         { id: 'SOLAR_PHANTOM_Z', name: 'SOLAR PHANTOM Z', tag: 'פנטום זהב שטוח', price: 360000, accel: 14.0, maxKmh: 590, handling: 31.5, cashMult: 9.0, hood: '#f59e0b', trim: '#111827', desc: 'פנטום זהב שטוח ומשוגע, מטפס בהדרגה עד 590 קמ״ש (+800% כסף)' }
       ];
+      GARAGE_CARS.sort((a, b) => a.maxKmh - b.maxKmh);
 
       const MAX_BP_TIER = 30;
       const XP_PER_TIER = 1500;
