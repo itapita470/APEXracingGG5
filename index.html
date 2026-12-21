@@ -2089,7 +2089,7 @@
         if (!grid) return;
         grid.innerHTML = SHOP_ITEMS.map(it => {
           const owned = shopOwned().includes(it.id);
-          const equipped = saveData.shopEquipped === it.id || saveData.hornEquipped === it.id;
+          const equipped = saveData.shopEquipped === it.id || saveData.hornEquipped === it.id || (owned && ['plate','spoiler','wheels','tank'].includes(it.id) && !(saveData.shopOff||[]).includes(it.id));
           return `<div class="shop-card-3d bg-zinc-900/90 border ${equipped ? 'border-[#e6ff00]' : 'border-zinc-700'} p-3 text-center">
             <div class="text-3xl mb-1">${it.icon}</div>
             <div class="font-black text-white text-sm mb-1">${it.name}</div>
@@ -2106,6 +2106,10 @@
           saveData.cash -= it.price;
           if (id === 'hearts3') { if (saveData.hearts >= MAX_HEARTS + 3) { saveData.cash += it.price; alert('כבר יש לך מקסימום לבבות ❤️'); } else saveData.hearts += 1; }
           else shopOwned().push(id);
+        }
+        if (!Array.isArray(saveData.shopOff)) saveData.shopOff = [];
+        if (['plate','spoiler','wheels','tank'].includes(id) && shopOwned().includes(id)) {
+          saveData.shopOff = saveData.shopOff.includes(id) ? saveData.shopOff.filter(x => x !== id) : [...saveData.shopOff, id];
         }
         if (id.startsWith('horn_')) saveData.hornEquipped = saveData.hornEquipped === id ? null : id;
         else if (id.startsWith('skin_') || id.startsWith('spray_')) saveData.shopEquipped = saveData.shopEquipped === id ? null : id;
@@ -3513,8 +3517,8 @@
               const px = pc.getContext('2d'); px.fillStyle = '#facc15'; px.fillRect(0,0,256,64);
               px.fillStyle = '#111'; px.font = 'bold 34px Arial'; px.textAlign = 'center';
               px.fillText((window.__apexUsername || 'APEX').slice(0, 10), 128, 44);
-              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.18), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc) }));
-              plate.position.set(0, 0.48, 2.16); g.add(plate);
+              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc) }));
+              plate.position.set(0, 0.52, 2.22); g.add(plate);
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
               gx.clearRect(0,0,512,256);
@@ -3524,9 +3528,9 @@
               gx.strokeText('APEX!',70,150); gx.fillText('APEX!',70,150);
               const gtex = new THREE.CanvasTexture(gc);
               [-1,1].forEach(side=>{
-                const decal=new THREE.Mesh(new THREE.PlaneGeometry(1.65,0.6),new THREE.MeshBasicMaterial({map:gtex,transparent:true,side:THREE.DoubleSide}));
+                const decal=new THREE.Mesh(new THREE.PlaneGeometry(1.05,0.4),new THREE.MeshBasicMaterial({map:gtex,transparent:true,side:THREE.DoubleSide}));
                 decal.name='graffitiDecal';
-                decal.position.set(side*0.9,0.56,0.05);
+                decal.position.set(side*0.84,0.52,0.15);
                 decal.rotation.y=side*Math.PI/2;
                 g.add(decal);
               });
@@ -3535,7 +3539,7 @@
             }
             window.__apexShopPartsTick = function() {
               const o = saveData.shopOwned || [];
-              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? o.includes('plate') : o.includes('spoiler'); });
+              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? (o.includes('plate') && !(saveData.shopOff||[]).includes('plate')) : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
             if (window.__apexSpoiler) {
               window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : i === 3 ? owned.includes('plate') : owned.includes('spoiler'); });
