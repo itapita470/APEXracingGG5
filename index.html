@@ -453,8 +453,8 @@
       </div>
 
       <!-- שעון מהירות ראשי -->
-      <div class="flex items-center gap-2">
-        <svg viewBox="0 0 100 100" class="w-24 h-24 sm:w-32 sm:h-32" style="filter:drop-shadow(0 6px 14px rgba(0,0,0,.7));"><circle cx="50" cy="50" r="48" fill="#0b0f16" stroke="#374151" stroke-width="2"/><circle cx="50" cy="50" r="44" fill="none" stroke="#111827" stroke-width="1"/><g fill="#e5e7eb" font-size="8" font-weight="bold" text-anchor="middle"><text x="22" y="74">0</text><text x="14" y="46">60</text><text x="30" y="24">120</text><text x="52" y="16">180</text><text x="74" y="26">240</text><text x="86" y="50">300</text><text x="78" y="74">360</text></g><g stroke="#9ca3af" stroke-width="1.6"><line x1="20" y1="68" x2="26" y2="63"/><line x1="13" y1="44" x2="20" y2="44"/><line x1="28" y1="22" x2="33" y2="28"/><line x1="52" y1="13" x2="52" y2="20"/><line x1="76" y1="23" x2="71" y2="29"/><line x1="88" y1="48" x2="81" y2="48"/><line x1="80" y1="70" x2="74" y2="65"/></g>
+      <div class="flex items-center gap-2" style="position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:35;">
+        <svg viewBox="0 0 100 100" class="w-24 h-24 sm:w-32 sm:h-32" style="filter:drop-shadow(0 6px 14px rgba(0,0,0,.7));"><circle cx="50" cy="50" r="44" fill="none" stroke="#111827" stroke-width="1"/><g fill="#e5e7eb" font-size="8" font-weight="bold" text-anchor="middle"><text x="22" y="74">0</text><text x="14" y="46">60</text><text x="30" y="24">120</text><text x="52" y="16">180</text><text x="74" y="26">240</text><text x="86" y="50">300</text><text x="78" y="74">360</text></g><g stroke="#9ca3af" stroke-width="1.6"><line x1="20" y1="68" x2="26" y2="63"/><line x1="13" y1="44" x2="20" y2="44"/><line x1="28" y1="22" x2="33" y2="28"/><line x1="52" y1="13" x2="52" y2="20"/><line x1="76" y1="23" x2="71" y2="29"/><line x1="88" y1="48" x2="81" y2="48"/><line x1="80" y1="70" x2="74" y2="65"/></g>
           <circle cx="50" cy="50" r="42" fill="none" stroke="#1f2430" stroke-width="8" stroke-dasharray="198 264" transform="rotate(145 50 50)" />
           <circle id="speedArc" cx="50" cy="50" r="42" fill="none" stroke="#ff4d00" stroke-width="8" stroke-dasharray="198 264" stroke-dashoffset="198" transform="rotate(145 50 50)" />
           <line id="speedNeedle" x1="50" y1="50" x2="50" y2="16" stroke="#e6ff00" stroke-width="3.2" stroke-linecap="round" class="gauge-needle" />
@@ -2397,6 +2397,21 @@
         const bn = document.getElementById('btnColorNext');
         if (bn) bn.addEventListener('click', () => step(1));
       })();
+      (function initEscButtons() {
+        ['battlePassScreen','settingsScreen','shopScreen','garageScreen'].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el || el.querySelector('.esc-btn')) return;
+          const b = document.createElement('button');
+          b.className = 'esc-btn';
+          b.textContent = 'ESC ✕';
+          b.style.cssText = 'position:absolute;top:12px;left:12px;z-index:80;background:#111827;color:#fff;font-weight:900;padding:8px 14px;border-radius:12px;border:1px solid #4b5563;';
+          b.onclick = () => el.classList.add('hidden');
+          el.appendChild(b);
+        });
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape') ['battlePassScreen','settingsScreen','shopScreen','garageScreen'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
+        });
+      })();
       (function initInvite() {
         const btn = document.getElementById('btnInvite');
         if (btn) btn.addEventListener('click', async () => {
@@ -3254,6 +3269,12 @@
                 const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
                   new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
                 helmet.position.copy(head.position); helmet.position.y += 0.02; rider.add(helmet);
+                const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.2, metalness: 0.6 }));
+                visor.position.set(0, 1.56, -0.16); rider.add(visor);
+                const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.16), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.85 }));
+                backpack.position.set(0, 1.08, 0.3); rider.add(backpack);
+                const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.55, 0.02), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                zipper.position.set(0, 1.05, -0.2); rider.add(zipper);
                 [-1, 1].forEach(side => {
                   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 8), jacket);
                   arm.name = side < 0 ? 'rArmL' : 'rArmR'; arm.position.set(side * 0.24, 1.15, -0.32);
@@ -5279,7 +5300,7 @@
                 if (ok) ok.onclick = () => { saveData.cash = Math.max(0, saveData.cash - 500); persistSave(); if (ps) ps.classList.add('hidden'); };
               }
               const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
-              if (relKmh < 45 && !t.bumped) {
+              if (relKmh < 25 && !t.bumped) {
                 t.bumped = true;
                 window.__apexDamage = (window.__apexDamage || 0) + 1; if (window.__apexDamage >= 5) { const cf = document.getElementById('crashFlash'); if (cf) { cf.classList.remove('hidden'); cf.style.opacity = '1'; } if (navigator.vibrate) navigator.vibrate([200,80,300]); triggerCrash('💥 הרכבים התפוצצו מהנזק!'); return; } if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
                 p.speed = Math.max(0, (t.speed || 0) * 0.6);
