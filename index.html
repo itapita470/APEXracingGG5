@@ -3269,6 +3269,12 @@
                 const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
                   new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
                 helmet.position.copy(head.position); helmet.position.y += 0.02; rider.add(helmet);
+                const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.2, metalness: 0.6 }));
+                visor.position.set(0, 1.56, -0.16); rider.add(visor);
+                const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.16), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.85 }));
+                backpack.position.set(0, 1.08, 0.3); rider.add(backpack);
+                const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.55, 0.02), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                zipper.position.set(0, 1.05, -0.2); rider.add(zipper);
                 [-1, 1].forEach(side => {
                   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 8), jacket);
                   arm.name = side < 0 ? 'rArmL' : 'rArmR'; arm.position.set(side * 0.24, 1.15, -0.32);
@@ -5294,7 +5300,7 @@
                 if (ok) ok.onclick = () => { saveData.cash = Math.max(0, saveData.cash - 500); persistSave(); if (ps) ps.classList.add('hidden'); };
               }
               const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
-              if (relKmh < 45 && !t.bumped) {
+              if (relKmh < 25 && !t.bumped) {
                 t.bumped = true;
                 window.__apexDamage = (window.__apexDamage || 0) + 1; if (window.__apexDamage >= 5) { const cf = document.getElementById('crashFlash'); if (cf) { cf.classList.remove('hidden'); cf.style.opacity = '1'; } if (navigator.vibrate) navigator.vibrate([200,80,300]); triggerCrash('💥 הרכבים התפוצצו מהנזק!'); return; } if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
                 p.speed = Math.max(0, (t.speed || 0) * 0.6);
