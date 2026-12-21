@@ -1975,6 +1975,9 @@
         { id: 'AERO_FLATLINE', name: 'AERO FLATLINE GT', tag: 'ספורט שטוחה קיצונית', price: 140000, accel: 11.4, maxKmh: 500, handling: 27.0, cashMult: 6.0, hood: '#7c3aed', trim: '#22d3ee', desc: 'מרכב שטוח כמו חץ עם כנף ענקית, מטפסת במהירות בהדרגה (+500% כסף)' },
         { id: 'NEON_VIPER_X', name: 'NEON VIPER X', tag: 'מפלצת שטוחה משוגעת', price: 200000, accel: 12.4, maxKmh: 530, handling: 28.5, cashMult: 7.0, hood: '#052e16', trim: '#a3e635', desc: 'הכי שטוחה והכי משוגעת במוסך, האצה הדרגתית עד 530 קמ״ש (+600% כסף)' },
         { id: 'VOID_ARROW_R', name: 'VOID ARROW R', tag: 'חץ שטוח מהעתיד', price: 280000, accel: 13.2, maxKmh: 560, handling: 30.0, cashMult: 8.0, hood: '#0ea5e9', trim: '#e0f2fe', desc: 'הכי שטוחה והכי מהירה במוסך, מטפסת בהדרגה עד 560 קמ״ש (+700% כסף)' },
+        { id: 'BIKE_TOURING', name: 'TOURING BIKE 🏍️', tag: 'אופנוע משתחל', price: 6000, accel: 5.5, maxKmh: 300, handling: 34, cashMult: 1.6, hood: '#111827', trim: '#f59e0b', bike: true, desc: 'אופנוע צר שמשתחל בין מכוניות בלי להתנגש' },
+        { id: 'BIKE_SIDECAR', name: 'SIDECAR BIKE 🏍️', tag: 'אופנוע עם סירה', price: 15000, accel: 7.0, maxKmh: 380, handling: 36, cashMult: 2.4, hood: '#365314', trim: '#d9f99d', bike: true, desc: 'אופנוע צבאי עם סירה, צר ומהיר בין נתיבים' },
+        { id: 'BIKE_HOVER', name: 'HOVER SCOOTER 🛵', tag: 'קטנוע מרחף', price: 45000, accel: 9.5, maxKmh: 470, handling: 40, cashMult: 4.0, hood: '#f8fafc', trim: '#ec4899', bike: true, desc: 'קטנוע עתידני מרחף, הכי צר והכי זריז' },
         { id: 'SOLAR_PHANTOM_Z', name: 'SOLAR PHANTOM Z', tag: 'פנטום זהב שטוח', price: 360000, accel: 14.0, maxKmh: 590, handling: 31.5, cashMult: 9.0, hood: '#f59e0b', trim: '#111827', desc: 'פנטום זהב שטוח ומשוגע, מטפס בהדרגה עד 590 קמ״ש (+800% כסף)' }
       ];
 
@@ -3175,16 +3178,31 @@
           window.__apexCarModels = {};
           window.__apexCarBodyMats = [];
           const APEX_MODEL_DEFS = {
-            sport: { url: 'https://threejs.org/examples/models/gltf/ferrari.glb', rotY: 0, z: -0.17 },
-            gt: { url: 'models/v12-gt.glb.b64', b64: true, rotY: Math.PI, z: 0 },
-            flat: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0 }
+            RUSTY_HATCH: { url: 'https://polyfork.dev/cdn/small-hatchback-car-7e8ab3.glb', rotY: Math.PI, z: 0 },
+            OLD_SEDAN: { url: 'https://polyfork.dev/cdn/town-car-56eeb6.glb', rotY: Math.PI, z: 0 },
+            STREET_GT: { url: 'https://polyfork.dev/cdn/saloon-car-06e7d9.glb', rotY: Math.PI, z: 0 },
+            TURBO_RS: { url: 'https://polyfork.dev/cdn/muscle-car-60s-524d46.glb', rotY: Math.PI, z: 0 },
+            PHANTOM_V10: { url: 'https://polyfork.dev/cdn/pickup-truck-a34bf2.glb', rotY: Math.PI, z: 0 },
+            HYPER_X: { url: 'https://polyfork.dev/cdn/scout-jeep-c02efe.glb', rotY: Math.PI, z: 0, scale: 1.25 },
+            OMEGA_PROTOTYPE: { url: 'https://polyfork.dev/cdn/follow-me-car-b3c6a5.glb', rotY: Math.PI, z: 0 },
+            APEX_HYPER_GT: { url: 'https://polyfork.dev/cdn/model-of-a-gt3-32b70d.glb', rotY: Math.PI, z: 0 },
+            ROSSO_TAURUS_V12: { url: 'https://threejs.org/examples/models/gltf/ferrari.glb', rotY: 0, z: -0.17 },
+            SUPERFAST_812_V12: { url: 'models/v12-gt.glb.b64', b64: true, rotY: Math.PI, z: 0 },
+            CYBER_ROADSTER: { url: 'https://polyfork.dev/cdn/wheeled-city-coupe-5c381e.glb', rotY: Math.PI, z: 0 },
+            AERO_FLATLINE: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0 },
+            NEON_VIPER_X: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.06 },
+            VOID_ARROW_R: { url: 'https://polyfork.dev/cdn/wheeled-city-coupe-5c381e.glb', rotY: Math.PI, z: 0, scale: 1.08 },
+            SOLAR_PHANTOM_Z: { url: 'models/v12-gt.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.08 },
+            BIKE_TOURING: { url: 'https://polyfork.dev/cdn/touring-motorcycle-3b1ad3.glb', rotY: Math.PI, z: 0, scale: 1.35 },
+            BIKE_SIDECAR: { url: 'https://polyfork.dev/cdn/motorcycle-and-sidecar-7d39b8.glb', rotY: Math.PI, z: 0, scale: 1.5 },
+            BIKE_HOVER: { url: 'https://polyfork.dev/cdn/hover-scooter-c9d027.glb', rotY: Math.PI, z: 0, scale: 1.5 }
           };
           window.__apexModelForCar = function() {
-            const kmh = (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().maxKmh) || 260;
-            return kmh >= 460 ? 'flat' : (kmh >= 340 ? 'gt' : 'sport');
+            return (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id) || 'STREET_GT';
           };
           window.__apexRefreshCarModel = function() {
             const want = window.__apexModelForCar();
+            if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
             let any = false;
             Object.keys(window.__apexCarModels).forEach(k => {
               const m = window.__apexCarModels[k];
@@ -3199,7 +3217,7 @@
               const kmh = (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().maxKmh) || 260;
               const squash = Math.max(0.78, 1.04 - kmh / 2200);
               const cur = window.__apexCarModels[want];
-              if (cur) cur.scale.set(1, squash, 1);
+              if (cur) { const sc = (APEX_MODEL_DEFS[want] && APEX_MODEL_DEFS[want].scale) || 1; cur.scale.set(sc, sc * squash, sc); }
               const shopPaint2 = { skin_gold:'#f59e0b', skin_neon:'#a855f7', spray_fire:'#dc2626', spray_graffiti:'#06b6d4', spray_camo:'#4d7c0f' }[(typeof saveData !== 'undefined' && saveData.shopEquipped) || ''];
               window.__apexCarBodyMats.forEach(m => { try { m.color.set(shopPaint2 || getActiveSkin().hood); } catch (e) {} });
             }
@@ -3259,8 +3277,12 @@
                 }
               }
             }, undefined, () => {});
-            Object.keys(APEX_MODEL_DEFS).forEach(key => {
+            window.__apexLoadingModels = {};
+            window.__apexLoadCarModel = function(key) {
+              if (window.__apexCarModels[key] || window.__apexLoadingModels[key]) return;
+              window.__apexLoadingModels[key] = true;
               const def = APEX_MODEL_DEFS[key];
+              if (!def) return;
               if (def.b64) {
                 fetch(def.url).then(r => r.text()).then(txt => {
                   const bin = atob(txt.trim());
@@ -3271,7 +3293,8 @@
               } else {
                 gltfLoader.load(def.url, gltf => addModel(key, gltf), undefined, () => {});
               }
-            });
+            };
+            window.__apexRefreshCarModel();
           } catch (e) { /* נשארים עם רכב הקופסאות */ }
 
           hoodMesh = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 1.35), matHood);
@@ -4986,7 +5009,7 @@
             state.spawnCooldown = pace + Math.random() * 0.22;
           }
 
-          const playerHalfW = 0.82;
+          const playerHalfW = getActiveCar().bike ? 0.3 : 0.82;
           const playerFrontZ = -1.6;
           const playerBackZ = 0.6;
 
