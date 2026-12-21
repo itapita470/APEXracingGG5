@@ -220,7 +220,7 @@
     }
     @media (orientation: portrait) {
       #touchControls { padding: 8px !important; gap: 4px !important; }
-      #touchControls .cluster-bezel { transform: scale(0.72); transform-origin: bottom center; margin: 0 -34px; }
+      #touchControls .cluster-bezel { display: none !important; }
       #btnLeft, #btnRight { width: 56px !important; height: 56px !important; }
       #btnBoost { width: 54px !important; height: 104px !important; }
       #btnBrake { width: 70px !important; height: 64px !important; }
@@ -3408,7 +3408,7 @@
                 const size = box.getSize(new THREE.Vector3());
                 const center = box.getCenter(new THREE.Vector3());
                 obj.position.sub(center);
-                const wrap = new THREE.Group(); wrap.add(obj); wrap.rotation.y = def.rotY || 0; sc.add(wrap);
+                const wrap = new THREE.Group(); wrap.add(obj); wrap.rotation.y = def.rotY || 0; wrap.position.y = -size.y * 0.18; sc.add(wrap);
                 const cam = new THREE.PerspectiveCamera(38, (host.clientWidth || 320) / 210, 0.1, 100);
                 const d = Math.max(size.x, size.y, size.z) * 1.6;
                 cam.position.set(0, d * 0.38, d); cam.lookAt(0, 0, 0);
@@ -3887,7 +3887,7 @@
             <div class="md:col-span-7 relative bg-gradient-to-b from-zinc-900/90 via-zinc-950 to-black border-2 border-zinc-800 p-4 flex flex-col items-center justify-between min-h-[260px] overflow-hidden">
               <div class="w-full flex items-center justify-between z-10">
                 <span class="font-mono-tech text-[11px] font-black px-2.5 py-1 bg-zinc-900 border border-zinc-700 text-[#e6ff00]">
-                  ${garagePreviewIndex + 1} / ${GARAGE_CARS.length}
+                  <span dir="ltr">${garagePreviewIndex + 1} / ${GARAGE_CARS.length}</span>
                 </span>
                 <span class="font-mono-tech text-xs font-extrabold px-2.5 py-1 bg-zinc-900/90 border border-zinc-700 text-zinc-300">
                   ${car.tag}
