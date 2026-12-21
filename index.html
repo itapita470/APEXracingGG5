@@ -3190,10 +3190,10 @@
             APEX_HYPER_GT: { url: 'https://polyfork.dev/cdn/model-of-a-gt3-32b70d.glb', rotY: Math.PI, z: 0 },
             ROSSO_TAURUS_V12: { url: 'https://threejs.org/examples/models/gltf/ferrari.glb', rotY: 0, z: -0.17 },
             SUPERFAST_812_V12: { url: 'models/v12-gt.glb.b64', b64: true, rotY: Math.PI, z: 0 },
-            CYBER_ROADSTER: { url: 'https://threejs.org/examples/models/gltf/ferrari.glb', rotY: 0, z: -0.17, scale: 1.05 },
-            AERO_FLATLINE: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0 },
-            NEON_VIPER_X: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.06 },
-            VOID_ARROW_R: { url: 'models/v12-gt.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.08 },
+            CYBER_ROADSTER: { url: 'models/targa-sports-car.glb.b64', b64: true, rotY: Math.PI, z: 0 },
+            AERO_FLATLINE: { url: 'models/track-day-coupe.glb.b64', b64: true, rotY: Math.PI, z: 0 },
+            NEON_VIPER_X: { url: 'models/hypercar.glb.b64', b64: true, rotY: Math.PI, z: 0 },
+            VOID_ARROW_R: { url: 'models/widebody-drift-coupe.glb.b64', b64: true, rotY: Math.PI, z: 0 },
             SOLAR_PHANTOM_Z: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.1 },
             BIKE_TOURING: { url: 'https://polyfork.dev/cdn/touring-motorcycle-3b1ad3.glb', rotY: Math.PI, z: 0, scale: 1.35 },
             BIKE_SIDECAR: { url: 'https://polyfork.dev/cdn/motorcycle-and-sidecar-7d39b8.glb', rotY: Math.PI, z: 0, scale: 1.5 },
@@ -3209,8 +3209,8 @@
               const isBike = typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().bike;
               if (isBike && window.__apexRiderModel && !window.__apexRider && typeof exteriorCarMesh !== 'undefined') {
                 const rider = window.__apexRiderModel.clone(true);
-                rider.scale.setScalar(0.92);
-                rider.position.set(0, 0.28, 0.25);
+                rider.scale.setScalar(0.85);
+                rider.position.set(0, 0.02, 0.05);
                 rider.rotation.y = Math.PI;
                 window.__apexRider = rider;
                 exteriorCarMesh.add(rider);
