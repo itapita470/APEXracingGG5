@@ -2074,6 +2074,7 @@
         { id:'spoiler', icon:'🪽', name:'ספוילר ענק', price:4500 },
         { id:'tank', icon:'⛽', name:'מיכל דלק גדול', price:7000 },
         { id:'horn_patrick', icon:'🐰', name:'צופר Patrick Kaputuska', price:50000 },
+        { id:'trail_rainbow', icon:'🌈', name:'פס חרקות צבעוני', price:12000 },
         { id:'plate', icon:'🪪', name:'לוחית עם השם שלך', price:4000 },
         { id:'hearts3', icon:'❤️', name:'לב אחד (עד 3 נוספים)', price:1000 }
       ];
@@ -2092,7 +2093,7 @@
         if (!grid) return;
         grid.innerHTML = SHOP_ITEMS.map(it => {
           const owned = shopOwned().includes(it.id);
-          const equipped = saveData.shopEquipped === it.id || saveData.hornEquipped === it.id || (owned && ['plate','spoiler','wheels','tank'].includes(it.id) && !(saveData.shopOff||[]).includes(it.id));
+          const equipped = saveData.shopEquipped === it.id || saveData.hornEquipped === it.id || (owned && ['plate','spoiler','wheels','tank','trail_rainbow'].includes(it.id) && !(saveData.shopOff||[]).includes(it.id));
           return `<div class="shop-card-3d bg-zinc-900/90 border ${equipped ? 'border-[#e6ff00]' : 'border-zinc-700'} p-3 text-center">
             <div class="text-3xl mb-1">${it.icon}</div>
             <div class="font-black text-white text-sm mb-1">${it.name}</div>
@@ -2116,7 +2117,7 @@
           if (window.__apexRedrawPlate) window.__apexRedrawPlate();
         }
         if (!Array.isArray(saveData.shopOff)) saveData.shopOff = [];
-        if (['plate','spoiler','wheels','tank'].includes(id) && shopOwned().includes(id)) {
+        if (['plate','spoiler','wheels','tank','trail_rainbow'].includes(id) && shopOwned().includes(id)) {
           saveData.shopOff = saveData.shopOff.includes(id) ? saveData.shopOff.filter(x => x !== id) : [...saveData.shopOff, id];
         }
         if (id.startsWith('horn_')) saveData.hornEquipped = saveData.hornEquipped === id ? null : id;
@@ -5269,6 +5270,37 @@
                     window.__apexPlayerLights = g;
                     exteriorCarMesh.add(g);
                   }
+                  (function boostTrail() {
+                    const owned = (saveData.shopOwned || []).includes('trail_rainbow') && !(saveData.shopOff || []).includes('trail_rainbow');
+                    if (!window.__apexTrail && typeof scene !== 'undefined') {
+                      window.__apexTrail = [];
+                      for (let i = 0; i < 42; i++) {
+                        const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8),
+                          new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 42, 1, 0.6), transparent: true, opacity: 0.85 }));
+                        m.visible = false;
+                        scene.add(m);
+                        window.__apexTrail.push(m);
+                      }
+                      window.__apexTrailIdx = 0;
+                    }
+                    if (!window.__apexTrail) return;
+                    const driving = state.screen === 'PLAYING' && state.player.speed > 4;
+                    if (owned && driving) {
+                      const m = window.__apexTrail[window.__apexTrailIdx++ % window.__apexTrail.length];
+                      m.position.set(state.player.x + (Math.random() - 0.5) * 0.5, 0.35, 2.3);
+                      m.scale.setScalar(1);
+                      m.material.opacity = 0.9;
+                      m.visible = true;
+                    }
+                    window.__apexTrail.forEach(m => {
+                      if (!m.visible) return;
+                      m.position.z += 0.55;
+                      m.position.y += 0.03;
+                      m.scale.multiplyScalar(0.94);
+                      m.material.opacity *= 0.93;
+                      if (m.material.opacity < 0.05) m.visible = false;
+                    });
+                  })();
                   const braking = !!(state.input && state.input.brake);
                   const blinkOn = Math.floor(performance.now() / 260) % 2 === 0;
                   window.__apexPlayerLights.children.forEach(c => {
