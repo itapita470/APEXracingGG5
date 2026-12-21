@@ -3752,6 +3752,7 @@
               window.__apexSpoiler = g; window.__apexPlate = plate;
               exteriorCarMesh.add(g);
             }
+            if (!window.__apexPoliceTimer) window.__apexPoliceTimer = setInterval(() => { try { if (state.screen === 'PLAYING' && getActiveCar().id === 'BIKE_HOVER' && state.player.speed * 3.6 > 90 && !window.__apexPoliceCooldown) { window.__apexPoliceCooldown = true; setTimeout(() => window.__apexPoliceCooldown = false, 60000); state.player.speed = 0; state.player.x = 5.2; const ps = document.getElementById('policeStop'); if (ps) ps.classList.remove('hidden'); const ok = document.getElementById('btnPoliceOk'); if (ok) ok.onclick = () => { saveData.cash = Math.max(0, saveData.cash - 500); persistSave(); if (ps) ps.classList.add('hidden'); }; } } catch (e) {} }, 500);
             window.__apexShopPartsTick = function() { if (typeof state !== 'undefined' && state.screen === 'MENU') { window.__apexDamage = 0; if (window.__apexSmoke) window.__apexSmoke.visible = false; }
               const o = saveData.shopOwned || [];
               if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? !!window.__apexDamage : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
