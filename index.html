@@ -5460,7 +5460,7 @@
             }
             if (exteriorCarMesh) {
               exteriorCarMesh.visible = isBikePov;
-              exteriorCarMesh.traverse(o => { if (!isBikePov) o.visible = false; });
+              if (!isBikePov) exteriorCarMesh.position.y = -50;
             }
             if (isBikePov && exteriorCarMesh) {
               exteriorCarMesh.position.set(p.x, -0.55, -0.9);
