@@ -3756,7 +3756,7 @@
               if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? !!window.__apexDamage : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
             if (window.__apexSpoiler) {
-              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
+              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper || c === window.__apexSparks ? false : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
             }
           } catch (e) {}
         })();
