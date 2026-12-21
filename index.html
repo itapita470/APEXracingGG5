@@ -3368,6 +3368,36 @@
             cockpitRig.add(pillar);
           });
 
+
+          /* גג קוקפיט משופר: תקרה, סוככי שמש, מראת פנים, תאורת תקרה */
+          const roofMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.95 });
+          const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.06, 1.15), roofMat);
+          roofPanel.position.set(0, 1.62, -0.18);
+          roofPanel.rotation.x = 0.1;
+          cockpitRig.add(roofPanel);
+          const roofFrontBar = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.13, 0.1), roofMat);
+          roofFrontBar.position.set(0, 1.55, -0.72);
+          roofFrontBar.rotation.x = -0.25;
+          cockpitRig.add(roofFrontBar);
+          [-1, 1].forEach(side => {
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.02, 0.24),
+              new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 0.9 }));
+            visor.position.set(side * 0.42, 1.46, -0.66);
+            visor.rotation.x = -0.5;
+            cockpitRig.add(visor);
+          });
+          const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.03),
+            new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.6 }));
+          mirrorFrame.position.set(0, 1.44, -0.68);
+          cockpitRig.add(mirrorFrame);
+          const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.012),
+            new THREE.MeshStandardMaterial({ color: 0x9fc4d8, roughness: 0.08, metalness: 0.9 }));
+          mirrorGlass.position.set(0, 1.44, -0.66);
+          cockpitRig.add(mirrorGlass);
+          const domeLight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 0.14),
+            new THREE.MeshBasicMaterial({ color: 0xffe9b0 }));
+          domeLight.position.set(0, 1.585, -0.15);
+          cockpitRig.add(domeLight);
           const dash = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.28, 0.55), darkInterior);
           dash.position.set(0, 0.76, -0.62);
           cockpitRig.add(dash);
