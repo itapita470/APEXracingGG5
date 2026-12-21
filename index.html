@@ -5458,7 +5458,10 @@
               cockpitRig.rotation.z = p.rollAngle;
               cockpitRig.rotation.x = p.pitchAngle * 0.45;
             }
-            if (exteriorCarMesh) exteriorCarMesh.visible = isBikePov;
+            if (exteriorCarMesh) {
+              exteriorCarMesh.visible = isBikePov;
+              exteriorCarMesh.traverse(o => { if (!isBikePov) o.visible = false; });
+            }
             if (isBikePov && exteriorCarMesh) {
               exteriorCarMesh.position.set(p.x, -0.55, -0.9);
               exteriorCarMesh.rotation.set(0, 0, p.rollAngle);
