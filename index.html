@@ -3213,7 +3213,7 @@
             SOLAR_PHANTOM_Z: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.1 },
             BIKE_TOURING: { url: 'https://polyfork.dev/cdn/touring-motorcycle-3b1ad3.glb', rotY: Math.PI, z: 0, scale: 1.35 },
             BIKE_SIDECAR: { url: 'https://polyfork.dev/cdn/motorcycle-and-sidecar-7d39b8.glb', rotY: Math.PI, z: 0, scale: 1.5 },
-            BIKE_HOVER: { url: 'https://polyfork.dev/cdn/stunt-scooter-d98af3.glb', rotY: Math.PI, z: 0, scale: 2.1 }
+            BIKE_HOVER: { url: 'https://polyfork.dev/cdn/scooter-b4b718.glb', rotY: Math.PI, z: 0, scale: 2.1 }
           };
           window.__apexModelForCar = function() {
             return (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id) || 'STREET_GT';
@@ -3728,10 +3728,10 @@
               window.__apexRedrawPlate();
               const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.36), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
               plate.position.set(0, 0.62, 2.62); plate.name = 'namePlate'; g.add(plate);
-              const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.18), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.4, roughness: 0.8 }));
+              const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.22, 0.3), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.4, roughness: 0.8 }));
               bumper.position.set(0.15, 0.35, -2.45); bumper.rotation.z = 0.22; bumper.visible = false; g.add(bumper); window.__apexBumper = bumper;
               const sparks = new THREE.Group();
-              for (let i = 0; i < 26; i++) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffcc00 : 0xff6600 })); sp.position.set((Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.5, -2.5 - Math.random() * 0.4); sparks.add(sp); }
+              for (let i = 0; i < 26; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffaa00 : 0xff5500 })); sp.position.set((Math.random() - 0.5) * 1.4, 0.15 + Math.random() * 0.25, -2.55 - Math.random() * 0.3); sp.rotation.z = Math.random() * 3; sparks.add(sp); }
               sparks.visible = false; g.add(sparks); window.__apexSparks = sparks;
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
