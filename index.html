@@ -3309,6 +3309,43 @@
                 gltfLoader.load(def.url, gltf => addModel(key, gltf), undefined, () => {});
               }
             };
+
+            window.__apexThumbCache = {};
+            window.__apexCarThumb = function(carId, cb) {
+              if (window.__apexThumbCache[carId]) return cb(window.__apexThumbCache[carId]);
+              const def = APEX_MODEL_DEFS[carId];
+              if (!def) return;
+              const done = gltf => {
+                try {
+                  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+                  r.setSize(360, 210);
+                  const sc = new THREE.Scene();
+                  sc.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.2));
+                  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(4, 6, 5); sc.add(dl);
+                  const obj = gltf.scene;
+                  const box = new THREE.Box3().setFromObject(obj);
+                  const size = box.getSize(new THREE.Vector3());
+                  const center = box.getCenter(new THREE.Vector3());
+                  obj.position.sub(center);
+                  const wrap = new THREE.Group(); wrap.add(obj); wrap.rotation.y = (def.rotY || 0) + 0.7; sc.add(wrap);
+                  const cam = new THREE.PerspectiveCamera(38, 360 / 210, 0.1, 100);
+                  const d = Math.max(size.x, size.y, size.z) * 1.55;
+                  cam.position.set(d * 0.75, d * 0.42, d * 0.85); cam.lookAt(0, 0, 0);
+                  r.render(sc, cam);
+                  const url = r.domElement.toDataURL();
+                  window.__apexThumbCache[carId] = url;
+                  r.dispose();
+                  cb(url);
+                } catch (e) {}
+              };
+              if (def.b64) {
+                fetch(def.url).then(x => x.text()).then(txt => {
+                  const bin = atob(txt.trim()); const bytes = new Uint8Array(bin.length);
+                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  gltfLoader.parse(bytes.buffer, '', done, () => {});
+                }).catch(() => {});
+              } else gltfLoader.load(def.url, done, undefined, () => {});
+            };
             window.__apexRefreshCarModel();
           } catch (e) { /* נשארים עם רכב הקופסאות */ }
 
@@ -3747,8 +3784,9 @@
               </button>
 
               <div class="relative w-full flex flex-col items-center justify-center my-2 px-10">
-                <div class="car-turntable-spin w-full max-w-[340px] flex items-center justify-center z-10">
-                  ${previewSvg}
+                <div class="w-full max-w-[340px] flex items-center justify-center z-10">
+                  <img id="garageCarThumb" alt="${car.name}" style="width:100%;max-height:190px;object-fit:contain;display:none;">
+                  <div id="garageCarFallback">${previewSvg}</div>
                 </div>
                 <div class="turntable-ring w-64 h-7 -mt-3 rounded-[100%] border-2 border-[#e6ff00]/45 bg-gradient-to-r from-transparent via-[#ff4d00]/20 to-transparent shadow-[0_0_25px_rgba(255,77,0,0.25)]"></div>
               </div>
