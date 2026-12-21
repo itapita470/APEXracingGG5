@@ -3726,8 +3726,9 @@
                 plateTex.needsUpdate = true;
               };
               window.__apexRedrawPlate();
-              const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.3), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
-              plate.position.set(0, 0.55, 2.28); plate.name = 'namePlate'; g.add(plate);
+              const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.36), new THREE.MeshBasicMaterial({ map: plateTex, side: THREE.DoubleSide }));
+              plate.position.set(0, 0.62, 2.62); plate.name = 'namePlate'; g.add(plate);
+              const plateF = plate.clone(); plateF.position.set(0, 0.5, -2.62); plateF.rotation.y = Math.PI; g.add(plateF);
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
               gx.clearRect(0,0,512,256);
