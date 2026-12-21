@@ -2107,6 +2107,11 @@
           if (id === 'hearts3') { if (saveData.hearts >= MAX_HEARTS + 3) { saveData.cash += it.price; alert('כבר יש לך מקסימום לבבות ❤️'); } else saveData.hearts += 1; }
           else shopOwned().push(id);
         }
+        if (id === 'plate') {
+          const txt = prompt('מה לכתוב על לוחית הרישוי?', saveData.plateText || 'ITAI');
+          if (txt) saveData.plateText = txt.slice(0, 10).toUpperCase();
+          if (window.__apexRedrawPlate) window.__apexRedrawPlate();
+        }
         if (!Array.isArray(saveData.shopOff)) saveData.shopOff = [];
         if (['plate','spoiler','wheels','tank'].includes(id) && shopOwned().includes(id)) {
           saveData.shopOff = saveData.shopOff.includes(id) ? saveData.shopOff.filter(x => x !== id) : [...saveData.shopOff, id];
@@ -3513,11 +3518,22 @@
               const wing = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.42), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.3 }));
               wing.position.set(0, 1.05, 1.95); wing.rotation.x = -0.18; g.add(wing);
               [-0.6, 0.6].forEach(x => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.09), wing.material); leg.position.set(x, 0.82, 1.95); g.add(leg); });
-              const pc = document.createElement('canvas'); pc.width = 256; pc.height = 64;
-              const px = pc.getContext('2d'); px.fillStyle = '#facc15'; px.fillRect(0,0,256,64);
-              px.fillStyle = '#111'; px.font = 'bold 34px Arial'; px.textAlign = 'center';
-              px.fillText((window.__apexUsername || 'APEX').slice(0, 10), 128, 44);
-              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc) }));
+              const pc = document.createElement('canvas'); pc.width = 512; pc.height = 128;
+              const plateTex = new THREE.CanvasTexture(pc);
+              window.__apexRedrawPlate = function() {
+                const px = pc.getContext('2d');
+                px.fillStyle = '#f7c948'; px.fillRect(0, 0, 512, 128);
+                px.fillStyle = '#1d4ed8'; px.fillRect(0, 0, 64, 128);
+                px.fillStyle = '#fff'; px.font = 'bold 30px Arial'; px.textAlign = 'center';
+                px.fillText('IL', 32, 58);
+                px.font = '16px Arial'; px.fillText('ישראל', 32, 86);
+                px.strokeStyle = '#111'; px.lineWidth = 8; px.strokeRect(4, 4, 504, 120);
+                px.fillStyle = '#111'; px.font = '900 64px Arial';
+                px.fillText(((typeof saveData !== 'undefined' && saveData.plateText) || window.__apexUsername || 'ITAI').slice(0, 10), 288, 86);
+                plateTex.needsUpdate = true;
+              };
+              window.__apexRedrawPlate();
+              const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.24), new THREE.MeshBasicMaterial({ map: plateTex }));
               plate.position.set(0, 0.52, 2.22); g.add(plate);
               const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256;
               const gx = gc.getContext('2d');
