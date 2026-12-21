@@ -421,6 +421,7 @@
   <!-- פלאש מצלמת מהירות -->
   <div id="speedCamFlash" class="hidden fixed inset-0 z-40 bg-white/80 pointer-events-none"></div>
   <button id="btnFuelExit" class="hidden fixed left-1/2 bottom-[26%] -translate-x-1/2 z-40 btn-race bg-emerald-500 text-white font-black text-base px-5 py-3" style="border-radius:16px;">⛽ צא לתדלק [F]</button>
+  <div id="policeStop" class="hidden fixed inset-0 z-[70] flex items-center justify-center bg-black/60"><div class="bg-zinc-950 border-2 border-blue-500 p-6 text-center max-w-xs" style="border-radius:18px;"><div style="font-size:56px;">🏍️🚨👮</div><div class="text-white font-black text-xl mt-2">שוטר על אופנוע עצר אותך!</div><div class="text-zinc-300 mt-2">נסעת מהר מדי על הקורקינט באמצע הכביש.<br>קנס: <b class="text-amber-300">$500</b></div><button id="btnPoliceOk" class="mt-4 px-8 py-3 font-black text-white" style="border-radius:14px;background:linear-gradient(180deg,#3b82f6,#1d4ed8);">אישור</button></div></div>
   <div id="hornCooldown" class="hidden fixed left-1/2 top-[22%] -translate-x-1/2 z-40 pointer-events-none bg-zinc-950/90 border border-amber-400 text-amber-300 font-black text-sm px-4 py-2" style="border-radius:14px;">📯 הצופר בטעינה...</div>
   <div id="crashFlash" class="hidden fixed inset-0 z-40 pointer-events-none" style="background:radial-gradient(circle, rgba(255,60,0,0.15) 0%, rgba(180,0,0,0.55) 100%);"></div>
 
@@ -5249,10 +5250,19 @@
             const overlapZ = carBackZ > playerFrontZ && carFrontZ < playerBackZ;
 
             if (overlapX && overlapZ) {
+              if (getActiveCar().id === 'BIKE_HOVER' && p.speed * 3.6 > 90 && !window.__apexPoliceCooldown) {
+                window.__apexPoliceCooldown = true;
+                setTimeout(() => window.__apexPoliceCooldown = false, 60000);
+                p.speed = 0; p.x = 5.2;
+                const ps = document.getElementById('policeStop');
+                if (ps) ps.classList.remove('hidden');
+                const ok = document.getElementById('btnPoliceOk');
+                if (ok) ok.onclick = () => { saveData.cash = Math.max(0, saveData.cash - 500); persistSave(); if (ps) ps.classList.add('hidden'); };
+              }
               const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
               if (relKmh < 45 && !t.bumped) {
                 t.bumped = true;
-                window.__apexDamage = 1; if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 1400; }
+                window.__apexDamage = 1; if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
                 p.speed = Math.max(0, (t.speed || 0) * 0.6);
                 p.x += (p.x < t.x ? -1 : 1) * 0.9;
                 state.shakeTime = 0.35; state.shakeIntensity = 0.45;
