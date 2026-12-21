@@ -2407,7 +2407,7 @@
             if (navigator.share) await navigator.share({ title: 'APEX CUTTER', text, url: link });
             else { await navigator.clipboard.writeText(text); alert('הקישור הועתק! שלח אותו לחבר 🎁'); }
             if (navigator.share) alert('הקישור מוכן לשיתוף 🎁');
-          } catch (e) {}
+          } catch (e) { alert('הקישור: ' + link); }
         });
         try {
           const ref = new URLSearchParams(location.search).get('ref');
@@ -3232,7 +3232,7 @@
             SOLAR_PHANTOM_Z: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.1 },
             BIKE_TOURING: { url: 'https://polyfork.dev/cdn/touring-motorcycle-3b1ad3.glb', rotY: Math.PI, z: 0, scale: 1.35 },
             BIKE_SIDECAR: { url: 'https://polyfork.dev/cdn/motorcycle-and-sidecar-7d39b8.glb', rotY: Math.PI, z: 0, scale: 1.5 },
-            BIKE_HOVER: { url: 'https://polyfork.dev/cdn/scooter-b4b718.glb', rotY: 0, z: 0, scale: 1.9 }
+            BIKE_HOVER: { url: 'https://polyfork.dev/cdn/scooter-b4b718.glb', rotY: Math.PI / 2, z: 0, scale: 1.9 }
           };
           window.__apexModelForCar = function() {
             return (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id) || 'STREET_GT';
@@ -3256,8 +3256,8 @@
                 helmet.position.copy(head.position); helmet.position.y += 0.02; rider.add(helmet);
                 [-1, 1].forEach(side => {
                   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.55, 8), jacket);
-                  arm.name = side < 0 ? 'rArmL' : 'rArmR'; arm.position.set(side * 0.26, 1.12, -0.28);
-                  arm.rotation.x = 1.05; arm.rotation.z = side * 0.35; rider.add(arm);
+                  arm.name = side < 0 ? 'rArmL' : 'rArmR'; arm.position.set(side * 0.24, 1.15, -0.32);
+                  arm.rotation.x = 1.25; arm.rotation.z = side * 0.18; rider.add(arm);
                   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.66, 8), pants);
                   leg.name = side < 0 ? 'rLegL' : 'rLegR'; leg.position.set(side * 0.13, 0.52, side < 0 ? -0.12 : 0.18);
                   leg.rotation.x = 0.25; rider.add(leg);
