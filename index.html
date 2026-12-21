@@ -3217,31 +3217,32 @@
             if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
             (function riderTick() {
               const isBike = typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().bike;
-              if (isBike && window.__apexRiderModel && !window.__apexRider && typeof exteriorCarMesh !== 'undefined') {
-                const rider = window.__apexRiderModel.clone(true);
-                rider.scale.setScalar(0.85);
-                rider.rotation.y = Math.PI;
-                const rBox = new THREE.Box3().setFromObject(rider);
-                const rCenter = rBox.getCenter(new THREE.Vector3());
-                rider.position.set(-rCenter.x, -rBox.min.y + 0.12, -rCenter.z);
-                rider.traverse(o => {
-                  const n = (o.name || '').toLowerCase();
-                  if (n.includes('leftarm') || n.includes('arm_l') || n === 'leftupperarm') o.rotation.z = 0.9;
-                  if (n.includes('rightarm') || n.includes('arm_r') || n === 'rightupperarm') o.rotation.z = -0.9;
+              if (isBike && !window.__apexRider && typeof exteriorCarMesh !== 'undefined') {
+                const rider = new THREE.Group();
+                const jacket = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.8 });
+                const pants = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
+                const skin = new THREE.MeshStandardMaterial({ color: 0xe8b08a, roughness: 0.7 });
+                const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.42, 4, 10), jacket);
+                torso.position.set(0, 1.02, 0.08); torso.rotation.x = 0.18; rider.add(torso);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 14), skin);
+                head.position.set(0, 1.52, -0.02); rider.add(head);
+                const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                  new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
+                helmet.position.copy(head.position); helmet.position.y += 0.02; rider.add(helmet);
+                [-1, 1].forEach(side => {
+                  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.42, 4, 8), jacket);
+                  arm.position.set(side * 0.27, 1.08, -0.22);
+                  arm.rotation.x = 1.05; arm.rotation.z = side * 0.35; rider.add(arm);
+                  const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.5, 4, 8), pants);
+                  leg.position.set(side * 0.14, 0.48, 0.05);
+                  leg.rotation.x = 0.25; rider.add(leg);
+                  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.27),
+                    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
+                  shoe.position.set(side * 0.14, 0.16, -0.04); rider.add(shoe);
                 });
+                rider.position.set(0, 0, 0.1);
                 window.__apexRider = rider;
                 exteriorCarMesh.add(rider);
-                exteriorCarMesh.updateMatrixWorld(true);
-                const bikeModel = window.__apexCarModels[want];
-                if (bikeModel) {
-                  const bBox = new THREE.Box3().setFromObject(bikeModel);
-                  const bCenter = bBox.getCenter(new THREE.Vector3());
-                  const rBox2 = new THREE.Box3().setFromObject(rider);
-                  const rCenter2 = rBox2.getCenter(new THREE.Vector3());
-                  rider.position.x += (bCenter.x - rCenter2.x);
-                  rider.position.z += (bCenter.z - rCenter2.z);
-                  rider.position.y += (bBox.min.y + 0.1 - rBox2.min.y);
-                }
               }
               if (window.__apexRider) window.__apexRider.visible = !!isBike;
             })();
