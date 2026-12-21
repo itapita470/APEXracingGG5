@@ -3751,7 +3751,7 @@
               window.__apexSpoiler = g; window.__apexPlate = plate;
               exteriorCarMesh.add(g);
             }
-            window.__apexShopPartsTick = function() {
+            window.__apexShopPartsTick = function() { if (typeof state !== 'undefined' && state.screen === 'MENU') { window.__apexDamage = 0; if (window.__apexSmoke) window.__apexSmoke.visible = false; }
               const o = saveData.shopOwned || [];
               if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? !!window.__apexDamage : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? o.includes('plate') : (o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
