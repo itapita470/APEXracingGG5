@@ -3862,6 +3862,15 @@
         `;
 
         const btnPrev = document.getElementById('btnGaragePrev');
+        (function loadThumb(tries) {
+          if (window.__apexCarThumb) {
+            window.__apexCarThumb(car.id, url => {
+              const img = document.getElementById('garageCarThumb');
+              const fb = document.getElementById('garageCarFallback');
+              if (img && img.alt === car.name) { img.src = url; img.style.display = 'block'; if (fb) fb.style.display = 'none'; }
+            });
+          } else if (tries < 20) setTimeout(() => loadThumb(tries + 1), 500);
+        })(0);
         const btnNext = document.getElementById('btnGarageNext');
         if (btnPrev) {
           btnPrev.addEventListener('pointerdown', e => { e.stopPropagation(); });
