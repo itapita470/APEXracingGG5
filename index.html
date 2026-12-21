@@ -5276,7 +5276,7 @@
               const relKmh = Math.abs(p.speed * 3.6 - (t.speed || 0) * 3.6);
               if (relKmh < 45 && !t.bumped) {
                 t.bumped = true;
-                window.__apexDamage = 1; if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
+                window.__apexDamage = (window.__apexDamage || 0) + 1; if (window.__apexDamage >= 5) { const cf = document.getElementById('crashFlash'); if (cf) { cf.classList.remove('hidden'); cf.style.opacity = '1'; } if (navigator.vibrate) navigator.vibrate([200,80,300]); triggerCrash('💥 הרכבים התפוצצו מהנזק!'); return; } if (window.__apexBumper) { window.__apexBumper.visible = true; window.__apexBumper.rotation.z = 0.22; window.__apexBumper.position.y = 0.28; } if (window.__apexSparks) { window.__apexSparks.visible = true; window.__apexSparksUntil = Date.now() + 350; }
                 p.speed = Math.max(0, (t.speed || 0) * 0.6);
                 p.x += (p.x < t.x ? -1 : 1) * 0.9;
                 state.shakeTime = 0.35; state.shakeIntensity = 0.45;
