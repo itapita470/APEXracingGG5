@@ -3303,7 +3303,7 @@
                 });
                 rider.position.set(0, 0.02, 0.05); rider.scale.setScalar(1.05);
                 window.__apexRider = rider;
-                try { const gl = new THREE.GLTFLoader(); gl.load('https://polyfork.dev/cdn/traveller-92f20c.glb', g => { const m = g.scene; m.scale.setScalar(0.95); m.position.set(0, 0.12, 0.08); m.rotation.y = Math.PI; m.traverse(o => { if (o.name === 'LeftArm' || o.name === 'RightArm') o.rotation.x -= 1.25; if (o.name === 'LeftForeArm' || o.name === 'RightForeArm') o.rotation.x -= 0.25; if (o.name === 'LeftUpLeg') o.rotation.x -= 0.35; if (o.name === 'RightUpLeg') o.rotation.x += 0.3; }); rider.children.slice().forEach(c => rider.remove(c)); rider.add(m); }); } catch (e) {}
+                try { const gl = new THREE.GLTFLoader(); gl.load('https://polyfork.dev/cdn/traveller-92f20c.glb', g => { const m = g.scene; m.scale.setScalar(0.95); m.position.set(0, 0.12, 0.08); m.rotation.y = Math.PI; m.traverse(o => { if (o.name === 'LeftArm') { o.rotation.z += 1.2; o.rotation.y -= 0.7; } if (o.name === 'RightArm') { o.rotation.z -= 1.2; o.rotation.y += 0.7; } if (o.name === 'LeftForeArm' || o.name === 'RightForeArm') o.rotation.x -= 0.25; if (o.name === 'LeftUpLeg') o.rotation.x -= 0.35; if (o.name === 'RightUpLeg') o.rotation.x += 0.3; }); rider.children.slice().forEach(c => rider.remove(c)); rider.add(m); }); } catch (e) {}
                 exteriorCarMesh.add(rider);
               }
               if (window.__apexRider) window.__apexRider.visible = !!isBike;
