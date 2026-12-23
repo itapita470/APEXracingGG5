@@ -4611,7 +4611,7 @@
         if (hasBpPerk('CASH_BOOST')) cashMult *= 1.2;
         if (hasBpPerk('NEAR_MISS_PRO')) cashMult *= 1.15;
         const earnedCash = Math.round((finalDist * 0.02 + state.nearMissCount * 3) * cashMult);
-        saveData.cash += earnedCash;
+        window.__apexPendingCash=earnedCash; saveData.cash += earnedCash;
         claimUnlockedBpCash();
 
         let isNewRecord = false;
@@ -6055,7 +6055,7 @@
         if (afkModal) afkModal.classList.add('hidden');
         gameOverScreen.classList.add('hidden');
         startScreen.classList.remove('hidden');
-        syncMenuUI();
+        syncMenuUI(); if(window.__apexPendingCash>0){var __amt=window.__apexPendingCash; window.__apexPendingCash=0; var __el=document.getElementById('menuCash'); var __end=Math.floor(saveData.cash); var __start=__end-__amt; var __t0=performance.now(); var __fly=document.createElement('div'); __fly.textContent='+$'+__amt.toLocaleString(); __fly.style.cssText='position:fixed;left:50%;top:60%;transform:translateX(-50%);font-size:42px;font-weight:900;color:#fbbf24;text-shadow:0 3px 0 #92400e;z-index:200;transition:all 1.2s ease-in;pointer-events:none'; document.body.appendChild(__fly); requestAnimationFrame(function(){__fly.style.top='8%'; __fly.style.opacity='0.2'; __fly.style.fontSize='20px';}); setTimeout(function(){__fly.remove();},1300); (function __step(t){var k=Math.min(1,(t-__t0)/1200); if(__el)__el.textContent=Math.floor(__start+(__end-__start)*k).toLocaleString(); if(k<1)requestAnimationFrame(__step);})(__t0); }
       }
 
       if (btnPauseToMenu) btnPauseToMenu.addEventListener('click', returnToMainMenu);
