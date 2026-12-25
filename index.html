@@ -4603,7 +4603,7 @@
 
         let xpMult = 1.0;
         if (hasBpPerk('XP_BOOST')) xpMult *= 1.15;
-        if (hasBpPerk('XP_ELITE')) xpMult *= 1.25;
+        if (hasBpPerk('XP_ELITE')) xpMult *= 1.25; if(window.__apexGhostData) xpMult*=1.2;
         const earnedXp = Math.max(5, Math.round((finalDist * 0.05 + state.nearMissCount * 8) * xpMult));
         saveData.bpXp += earnedXp;
 
