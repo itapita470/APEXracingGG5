@@ -622,7 +622,7 @@
             <button id="btnRedeemCoupon" class="btn-race px-2.5 py-1.5 bg-[#e6ff00] text-zinc-950 font-black text-[11px] shrink-0">הפעל</button>
           </div>
           <div class="flex gap-1.5 mt-1.5"><button id="btnColorPrev" class="btn-race px-3 py-1.5 bg-zinc-800 text-white font-black" style="position:fixed;right:10px;top:27%;transform:translateY(-50%);z-index:45;width:52px;height:52px;border-radius:50%;font-size:22px;">◀</button><button id="btnColorNext" class="btn-race px-3 py-1.5 bg-zinc-800 text-white font-black" style="position:fixed;left:10px;top:27%;transform:translateY(-50%);z-index:45;width:52px;height:52px;border-radius:50%;font-size:22px;">▶</button></div>
-          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button><button id="btnPrivate" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-violet-600 text-white font-black text-[11px]">🎉 Party עם חברים (קוד)</button><div id="privateBox" class="hidden text-center text-white text-xs font-bold mt-1"></div>
+          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button><button id="btnPrivate" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-violet-600 text-white font-black text-[11px]">🎉 Party עם חברים (קוד)</button><div id="lobbyCount" class="text-center text-white text-xs font-bold mt-1">👥 שחקנים בלובי: ...</div><div id="privateBox" class="hidden text-center text-white text-xs font-bold mt-1"></div>
           <div id="couponStatus" class="text-[10px] font-bold mt-0.5 min-h-[14px] text-zinc-400 truncate"></div>
         </div>
       </div>
@@ -6190,5 +6190,5 @@ btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה �
 };});
 })();
 </script>
-</body>
+<script>(function(){function upd(){if(!window.__apexDb)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<70000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,30000);setTimeout(upd,2000);})();</script></body>
 </html>
