@@ -6188,7 +6188,7 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
   var __fid=window.__apexGhostData.carId||'STREET_GT';
   if(ghost.userData.carId!==__fid){if(window.__apexLoadCarModel)window.__apexLoadCarModel(__fid);var __src=window.__apexCarModels&&window.__apexCarModels[__fid];if(__src){while(ghost.children.length>1)ghost.remove(ghost.children[1]);var __clone=__src.clone(true);__clone.position.y=0.18;ghost.add(__clone);ghost.userData.carId=__fid;}}
   var g=window.__apexGhostData,myDist=(window.__apexGetState?window.__apexGetState().distance:0);
-  var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr==='MENU'){ghost.visible=true;ghost.position.set(3.2,0,0.5);ghost.rotation.y+=0.02;}else{ghost.visible=Math.abs(g.dist-myDist)<120;ghost.rotation.y=0;ghost.position.set(g.x||0,0,-(g.dist-myDist));}
+  var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr==='MENU'){ghost.visible=true;ghost.children[0].visible=true;ghost.position.set(3.2,0,0.5);ghost.rotation.y+=0.02;}else{ghost.visible=Math.abs(g.dist-myDist)<120;ghost.children[0].visible=false;ghost.rotation.y=0;ghost.position.set(g.x||0,0,-(g.dist-myDist));}
  }catch(e){}},100);
 };});
 })();
