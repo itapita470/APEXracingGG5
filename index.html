@@ -6166,7 +6166,7 @@ var myId='p'+Math.random().toString(36).slice(2,9),room=null,unsub=null,ghost=nu
 function db(){return window.__apexDb}
 function carName(){try{return getActiveCar().name}catch(e){return 'רכב'}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
-btn.onclick=async function(){if(!db()){alert('צריך להתחבר לחשבון בשביל פרטי');return}
+btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
  var code=prompt('קוד חדר פרטי (ריק = צור חדר חדש):','');if(code===null)return;
  code=(code||Math.random().toString(36).slice(2,7)).toUpperCase().trim();room=code;
  var ref=db().collection('rooms').doc(code);
