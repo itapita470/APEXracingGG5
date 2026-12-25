@@ -622,7 +622,7 @@
             <button id="btnRedeemCoupon" class="btn-race px-2.5 py-1.5 bg-[#e6ff00] text-zinc-950 font-black text-[11px] shrink-0">הפעל</button>
           </div>
           <div class="flex gap-1.5 mt-1.5"><button id="btnColorPrev" class="btn-race px-3 py-1.5 bg-zinc-800 text-white font-black" style="position:fixed;right:10px;top:27%;transform:translateY(-50%);z-index:45;width:52px;height:52px;border-radius:50%;font-size:22px;">◀</button><button id="btnColorNext" class="btn-race px-3 py-1.5 bg-zinc-800 text-white font-black" style="position:fixed;left:10px;top:27%;transform:translateY(-50%);z-index:45;width:52px;height:52px;border-radius:50%;font-size:22px;">▶</button></div>
-          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button><button id="btnPrivate" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-violet-600 text-white font-black text-[11px]">🎉 Party עם חברים (קוד)</button><div id="privateBox" class="hidden text-center text-white text-xs font-bold mt-1"></div>
+          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button><button id="btnPrivate" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-violet-600 text-white font-black text-[11px]">🎉 Party עם חברים (קוד)</button><div id="lobbyCount" class="text-center text-white text-xs font-bold mt-1">👥 שחקנים בלובי: ...</div><div id="privateBox" class="hidden text-center text-white text-xs font-bold mt-1"></div>
           <div id="couponStatus" class="text-[10px] font-bold mt-0.5 min-h-[14px] text-zinc-400 truncate"></div>
         </div>
       </div>
@@ -6167,16 +6167,16 @@ function db(){return window.__apexDb}
 function carName(){try{return getActiveCar().name}catch(e){return 'רכב'}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
 btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
- var code=prompt('קוד חדר פרטי (ריק = צור חדר חדש):','');if(code===null)return;
- code=(code||Math.random().toString(36).slice(2,7)).toUpperCase().trim();room=code;
+ var act=prompt('1 = יצירת חדר Party\n2 = הצטרפות לחדר','1');if(act===null)return;var code;if(act.trim()==='2'){code=prompt('הקלד את קוד ה-Party:','');if(!code)return;}else{code=Math.random().toString(36).slice(2,7);}code=code.toUpperCase().trim();room=code;
  var ref=db().collection('rooms').doc(code);
- try{await ref.set({players:{[myId]:{car:carName(),ready:false,x:0,dist:0,t:Date.now()}}},{merge:true});}
+ try{if(act.trim()==='2'){await ref.set({requests:{[myId]:{car:carName(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:{car:carName(),ready:false,x:0,dist:0,t:Date.now()}},host:myId},{merge:true});}}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
  show('🎉 Party <b dir="ltr">'+code+'</b><br><span id="privPlayers">מחכה לחבר...</span><br><button id="privReady" class="btn-race px-3 py-1 bg-green-500 text-white font-black">צא לכביש 🏁</button> <button id="privLeave" class="btn-race px-3 py-1 bg-red-500 text-white font-black">Leave Party 🚪</button>');
  document.getElementById('privLeave').onclick=function(){try{ref.update({['players.'+myId]:firebase.firestore.FieldValue.delete()})}catch(e){} room=null;started=false;window.__apexGhostData=null;if(unsub)unsub();box.classList.add('hidden');alert('יצאת מה-Party 👋')};document.getElementById('privReady').onclick=function(){ref.set({players:{[myId]:{car:carName(),ready:true,x:0,dist:0,t:Date.now()}}},{merge:true});show('🎉 Party <b dir="ltr">'+code+'</b> — מוכן! מחכה שגם החבר ילחץ צא לכביש');};
  if(unsub)unsub();
  unsub=ref.onSnapshot(function(snap){var d=snap.data()||{},pl=d.players||{},ids=Object.keys(pl);
   var el=document.getElementById('privPlayers');if(el)el.textContent='שחקנים: '+ids.map(function(i){return pl[i].car+(pl[i].ready?' ✅':'')}).join(' | ');
+  var reqs=d.requests||{};if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
   var other=ids.filter(function(i){return i!==myId})[0];
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started){started=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&started){window.__apexGhostData=pl[other];}
@@ -6191,5 +6191,5 @@ btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה �
 };});
 })();
 </script>
-</body>
+<script>(function(){function upd(){if(!window.__apexDb)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<70000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,30000);setTimeout(upd,2000);})();</script></body>
 </html>
