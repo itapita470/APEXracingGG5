@@ -6172,8 +6172,8 @@ btn.onclick=async function(){if(!db()){alert('צריך להתחבר לחשבון
  var ref=db().collection('rooms').doc(code);
  try{await ref.set({players:{[myId]:{car:carName(),ready:false,x:0,dist:0,t:Date.now()}}},{merge:true});}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
- show('🔒 חדר <b dir="ltr">'+code+'</b><br><span id="privPlayers">מחכה לחבר...</span><br><button id="privReady" class="btn-race px-3 py-1 bg-green-500 text-white font-black">צא לכביש 🏁</button>');
- document.getElementById('privReady').onclick=function(){ref.set({players:{[myId]:{car:carName(),ready:true,x:0,dist:0,t:Date.now()}}},{merge:true});show('🔒 חדר <b dir="ltr">'+code+'</b> — מוכן! מחכה שגם החבר ילחץ צא לכביש');};
+ show('🔒 חדר <b dir="ltr">'+code+'</b><br><span id="privPlayers">מחכה לחבר...</span><br><button id="privReady" class="btn-race px-3 py-1 bg-green-500 text-white font-black">צא לכביש 🏁</button> <button id="privLeave" class="btn-race px-3 py-1 bg-red-500 text-white font-black">עזוב פרטי 🚪</button>');
+ document.getElementById('privLeave').onclick=function(){try{ref.update({['players.'+myId]:firebase.firestore.FieldValue.delete()})}catch(e){} room=null;started=false;window.__apexGhostData=null;if(unsub)unsub();box.classList.add('hidden');alert('יצאת מהפרטי 👋')};document.getElementById('privReady').onclick=function(){ref.set({players:{[myId]:{car:carName(),ready:true,x:0,dist:0,t:Date.now()}}},{merge:true});show('🔒 חדר <b dir="ltr">'+code+'</b> — מוכן! מחכה שגם החבר ילחץ צא לכביש');};
  if(unsub)unsub();
  unsub=ref.onSnapshot(function(snap){var d=snap.data()||{},pl=d.players||{},ids=Object.keys(pl);
   var el=document.getElementById('privPlayers');if(el)el.textContent='שחקנים: '+ids.map(function(i){return pl[i].car+(pl[i].ready?' ✅':'')}).join(' | ');
