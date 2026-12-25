@@ -622,7 +622,7 @@
             <button id="btnRedeemCoupon" class="btn-race px-2.5 py-1.5 bg-[#e6ff00] text-zinc-950 font-black text-[11px] shrink-0">הפעל</button>
           </div>
           <div class="flex gap-1.5 mt-1.5"><button id="btnColorPrev" class="btn-race px-3 py-1.5 bg-zinc-800 text-white font-black" style="position:fixed;right:10px;top:27%;transform:translateY(-50%);z-index:45;width:52px;height:52px;border-radius:50%;font-size:22px;">◀</button><button id="btnColorNext" class="btn-race px-3 py-1.5 bg-zinc-800 text-white font-black" style="position:fixed;left:10px;top:27%;transform:translateY(-50%);z-index:45;width:52px;height:52px;border-radius:50%;font-size:22px;">▶</button></div>
-          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button><button id="btnPrivate" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-violet-600 text-white font-black text-[11px]">🎉 Party עם חברים (קוד)</button><div id="lobbyCount" class="text-center text-white text-xs font-bold mt-1">👥 שחקנים בלובי: ...</div><div id="privateBox" class="hidden text-center text-white text-xs font-bold mt-1"></div>
+          <button id="btnInvite" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-sky-500 text-white font-black text-[11px]">הזמן חבר 🎁 $500K</button><button id="btnPrivate" class="btn-race w-full mt-1.5 px-2.5 py-1.5 bg-violet-600 text-white font-black text-[11px]">🎉 Party עם חברים</button><div class="flex gap-2 mt-1.5"><button id="btnPartyCreate" class="btn-race flex-1 px-2 py-1.5 bg-green-500 text-white font-black text-[11px]">➕ יצירת חדר Party</button><button id="btnPartyJoin" class="btn-race flex-1 px-2 py-1.5 bg-sky-500 text-white font-black text-[11px]">🚪 הצטרפות לחדר</button></div><div id="lobbyCount" class="text-center text-white text-xs font-bold mt-1">👥 שחקנים בלובי: ...</div><div id="privateBox" class="hidden text-center text-white text-xs font-bold mt-1"></div>
           <div id="couponStatus" class="text-[10px] font-bold mt-0.5 min-h-[14px] text-zinc-400 truncate"></div>
         </div>
       </div>
@@ -2526,7 +2526,7 @@
 
       let useWebGL = false;
       let fallbackCtx = null;
-      let scene, camera, renderer;
+      let scene, camera, renderer; window.__apexGetScene=function(){return scene}; window.__apexGetState=function(){return state};
       let matRoad, matShoulder, matCurb, matPole, matScenery, matHood, matTrim;
       let extBodyMat, extTrimMat;
       let roadChunks = [], poleMeshes = [], sceneryMeshes = [], speedLineMeshes = [];
@@ -6166,8 +6166,8 @@ var myId='p'+Math.random().toString(36).slice(2,9),room=null,unsub=null,ghost=nu
 function db(){return window.__apexDb}
 function carName(){try{return getActiveCar().name}catch(e){return 'רכב'}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
-btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
- var act=prompt('1 = יצירת חדר Party\n2 = הצטרפות לחדר','1');if(act===null)return;var code;if(act.trim()==='2'){code=prompt('הקלד את קוד ה-Party:','');if(!code)return;}else{code=Math.random().toString(36).slice(2,7);}code=code.toUpperCase().trim();room=code;
+btn.style.display='none';document.getElementById('btnPartyCreate').onclick=function(){window.__partyAct='1';btn.click()};document.getElementById('btnPartyJoin').onclick=function(){window.__partyAct='2';btn.click()};btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
+ var act=window.__partyAct||'1';var code;if(act.trim()==='2'){code=prompt('הקלד את קוד ה-Party:','');if(!code)return;}else{code=Math.random().toString(36).slice(2,7);}code=code.toUpperCase().trim();room=code;
  var ref=db().collection('rooms').doc(code);
  try{if(act.trim()==='2'){await ref.set({requests:{[myId]:{car:carName(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:{car:carName(),ready:false,x:0,dist:0,t:Date.now()}},host:myId},{merge:true});}}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
@@ -6181,11 +6181,11 @@ btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה �
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started){started=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&started){window.__apexGhostData=pl[other];}
  });
- setInterval(function(){if(!room||!started)return;try{var st=window.__apexState||{};ref.set({players:{[myId]:{car:carName(),ready:true,x:(typeof state!=='undefined'?state.player.x:0),dist:(typeof state!=='undefined'?state.distance:0),t:Date.now()}}},{merge:true});}catch(e){}},400);
+ setInterval(function(){if(!room||!started)return;try{var st=window.__apexState||{};ref.set({players:{[myId]:{car:carName(),ready:true,x:(window.__apexGetState?window.__apexGetState().player.x:0),dist:(window.__apexGetState?window.__apexGetState().distance:0),t:Date.now()}}},{merge:true});}catch(e){}},400);
  // ghost car render loop
- setInterval(function(){try{if(!window.__apexGhostData||typeof scene==='undefined'||!scene)return;
-  if(!ghost){ghost=new THREE.Group();var b=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.55,4.2),new THREE.MeshStandardMaterial({color:0x8b5cf6,transparent:true,opacity:0.75}));b.position.y=0.45;ghost.add(b);var c=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.5,2),new THREE.MeshStandardMaterial({color:0x312e81,transparent:true,opacity:0.75}));c.position.y=0.95;ghost.add(c);scene.add(ghost);}
-  var g=window.__apexGhostData,myDist=(typeof state!=='undefined'?state.distance:0);
+ setInterval(function(){try{if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene())return;
+  if(!ghost){ghost=new THREE.Group();var b=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.55,4.2),new THREE.MeshStandardMaterial({color:0x8b5cf6,transparent:true,opacity:0.75}));b.position.y=0.45;ghost.add(b);var c=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.5,2),new THREE.MeshStandardMaterial({color:0x312e81,transparent:true,opacity:0.75}));c.position.y=0.95;ghost.add(c);window.__apexGetScene().add(ghost);}
+  var g=window.__apexGhostData,myDist=(window.__apexGetState?window.__apexGetState().distance:0);
   ghost.visible=Math.abs(g.dist-myDist)<120;ghost.position.set(g.x||0,0,-(g.dist-myDist));
  }catch(e){}},100);
 };});
