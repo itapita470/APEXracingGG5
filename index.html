@@ -6191,5 +6191,5 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
 };});
 })();
 </script>
-<script>(function(){function upd(){if(!window.__apexDb)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<70000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,30000);setTimeout(upd,2000);})();</script></body>
+<script>(function(){function upd(){if(!window.__apexDb)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<70000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,10000);setTimeout(upd,1000);setTimeout(upd,4000);})();</script></body>
 </html>
