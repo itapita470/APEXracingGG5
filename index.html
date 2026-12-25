@@ -5377,7 +5377,7 @@
           if (hudNitroBar) hudNitroBar.style.width = `${bpPct}%`;
           if (hudCash) hudCash.textContent = Math.floor(saveData.cash).toLocaleString();
 
-          updateHUD(speedKmh);
+          if(isRealistic && state.screen==='PLAYING'){ var __curve=Math.sin(state.distance/180); if(Math.abs(__curve)>0.55){ state.player.x += Math.sign(__curve)*(Math.abs(__curve)-0.55)*dt*state.player.speed*0.06; var __ct=document.getElementById('trafficLightHud'); if(__ct) __ct.textContent=(__curve>0?'↪️ פנייה ימינה! תפנה שמאלה':'↩️ פנייה שמאלה! תפנה ימינה'); } } updateHUD(speedKmh);
         } catch (err) {
           console.error('שגיאה בלולאת העדכון:', err);
         }
