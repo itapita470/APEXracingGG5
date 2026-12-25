@@ -6167,8 +6167,7 @@ function db(){return window.__apexDb}
 function carName(){try{return getActiveCar().name}catch(e){return 'רכב'}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
 btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
- var code=prompt('קוד חדר פרטי (ריק = צור חדר חדש):','');if(code===null)return;
- code=(code||Math.random().toString(36).slice(2,7)).toUpperCase().trim();room=code;
+ var act=prompt('1 = יצירת חדר Party\n2 = הצטרפות לחדר','1');if(act===null)return;var code;if(act.trim()==='2'){code=prompt('הקלד את קוד ה-Party:','');if(!code)return;}else{code=Math.random().toString(36).slice(2,7);}code=code.toUpperCase().trim();room=code;
  var ref=db().collection('rooms').doc(code);
  try{await ref.set({players:{[myId]:{car:carName(),ready:false,x:0,dist:0,t:Date.now()}}},{merge:true});}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
