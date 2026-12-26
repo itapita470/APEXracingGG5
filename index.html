@@ -9138,6 +9138,7 @@ function buildCity(){
  for(var i=0;i<pCount;i++){
   var p=makePerson(i),vertical=i%2===0,line=coords[i%coords.length]+(i%4<2?-10.5:10.5);
   p.vertical=vertical;p.line=line;p.pos=-220+((i*53)%440);p.dir=i%3?1:-1;p.speed=1.1+(i%5)*0.18;
+  p.bubble=makeBubble(p.g,2.45);p.reactT=0;p.jumpT=0;p.sideOff=0;p.shoutCd=0;
   scene.add(p.g);people.push(p);
  }
  // light traffic loops
@@ -9145,7 +9146,8 @@ function buildCity(){
  for(var j=0;j<tCount;j++){
   var tc=makeCar(['#3b82f6','#e5e7eb','#22c55e','#f59e0b','#a855f7','#ef4444','#14b8a6'][j%7],null,null,'traffic',j);
   scene.add(tc);
-  traffic.push({g:tc,vertical:j%2===0,line:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),pos:-220+j*55,dir:j%4<2?1:-1,speed:9+j});
+  var driver=makePerson(30+j);driver.g.visible=false;scene.add(driver.g);
+  traffic.push({g:tc,vertical:j%2===0,line:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),baseLine:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),pos:-220+j*55,dir:j%4<2?1:-1,speed:9+j,baseSpeed:9+j,curSpeed:9+j,state:'drive',waitT:0,honkT:0,exitT:0,getsOut:j%2===0,driver:driver,bubble:makeBubble(tc,3.1),laneOff:0});
  }
  myCar=makeCar(myColor(),null,myCarId(),'player',1);scene.add(myCar);
 }
@@ -9172,6 +9174,39 @@ function collideBuildings(){
  });
 }
 function resetCar(){me.x=0;me.z=30;me.y=0;me.vy=0;me.heading=Math.PI;me.speed=0}
+
+/* NPC reactions: speech/horn bubbles + horn sound */
+function makeBubble(parent,y){
+ var cv=document.createElement('canvas');cv.width=512;cv.height=128;
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:false}));
+ sp.scale.set(5.6,1.4,1);sp.position.y=y||2.6;sp.visible=false;parent.add(sp);
+ return {sp:sp,cv:cv,t:0,
+  say:function(txt,dur){var c=cv.getContext('2d');c.clearRect(0,0,512,128);
+   c.fillStyle='rgba(255,255,255,0.96)';c.beginPath();c.roundRect(36,14,440,78,24);c.fill();
+   c.beginPath();c.moveTo(236,90);c.lineTo(256,118);c.lineTo(276,90);c.closePath();c.fill();
+   c.font='900 40px Arial';c.textAlign='center';c.fillStyle='#111827';c.fillText(txt,256,66);
+   sp.material.map.needsUpdate=true;sp.visible=true;this.t=dur||1.8;},
+  step:function(dt){if(this.t>0){this.t-=dt;if(this.t<=0)sp.visible=false;}}};
+}
+var owAudio=null;
+function honkSound(dist){
+ try{
+  owAudio=owAudio||new (window.AudioContext||window.webkitAudioContext)();
+  if(owAudio.state==='suspended')owAudio.resume();
+  var t0=owAudio.currentTime,g=owAudio.createGain();
+  g.gain.setValueAtTime(Math.max(0.02,0.22-dist*0.006),t0);
+  g.gain.exponentialRampToValueAtTime(0.001,t0+0.42);g.connect(owAudio.destination);
+  [370,466].forEach(function(f){var o=owAudio.createOscillator();o.type='square';o.frequency.value=f;o.connect(g);o.start(t0);o.stop(t0+0.44);});
+ }catch(e){}
+}
+var OW_SHOUTS=['זוז כבר!','מה אתה עושה?!','חסמת את הכביש!','נו, סע!','אין לי כל היום!'];
+var OW_PED=['היי! תיזהר!','וואו!','כמעט דרסת אותי!','תסתכל לאן אתה נוסע!'];
+/* pure block test (also used by QA): ahead distance if player in my lane */
+function owBlockAhead(vertical,line,pos,dir,px,pz){
+ var lateral=vertical?Math.abs(px-line):Math.abs(pz-line);
+ var ahead=vertical?(pz-pos)*dir:(px-pos)*dir;
+ return (lateral<3.4&&ahead>3&&ahead<26)?ahead:-1;
+}
 function step(dt){
  var up=keys.KeyW||keys.ArrowUp||touch.gas,down=keys.KeyS||keys.ArrowDown||touch.brake;
  var left=keys.KeyA||keys.ArrowLeft||touch.left,right=keys.KeyD||keys.ArrowRight||touch.right;
@@ -9208,15 +9243,28 @@ function step(dt){
  // people
  var now=performance.now()/1000;
  people.forEach(function(p){
-  p.pos+=p.dir*p.speed*dt;if(p.pos>235)p.pos=-235;if(p.pos<-235)p.pos=235;
-  var x=p.vertical?p.line:p.pos,z=p.vertical?p.pos:p.line;
-  var dx=x-me.x,dz=z-me.z,d2=dx*dx+dz*dz;
-  if(d2<36){var d=Math.sqrt(d2)||1;x+=dx/d*2.2;z+=dz/d*2.2;}
-  p.g.position.set(x,0,z);
+  var bx=p.vertical?p.line:p.pos,bz=p.vertical?p.pos:p.line;
+  var bdx=bx-me.x,bdz=bz-me.z,bd=Math.sqrt(bdx*bdx+bdz*bdz);
+  p.shoutCd=Math.max(0,(p.shoutCd||0)-dt);
+  /* react: fast car close -> jump aside + shout + run; slow close -> step aside */
+  if(bd<8&&Math.abs(me.speed)>7&&p.reactT<=0){
+   p.reactT=1.6;p.jumpT=0.45;
+   p.sideOff=(p.vertical?(bdx>=0?1:-1):(bdz>=0?1:-1))*3.2;
+   if(p.shoutCd<=0){p.bubble.say(OW_PED[Math.floor(Math.random()*OW_PED.length)],1.8);p.shoutCd=4;}
+  }else if(bd<4&&p.reactT<=0){p.reactT=0.8;p.sideOff=(p.vertical?(bdx>=0?1:-1):(bdz>=0?1:-1))*2.0;}
+  p.reactT=Math.max(0,p.reactT-dt);p.jumpT=Math.max(0,p.jumpT-dt);
+  if(p.reactT<=0)p.sideOff*=Math.max(0,1-dt*1.5);
+  var runMul=p.reactT>0?3.2:1;
+  p.pos+=p.dir*p.speed*runMul*dt;if(p.pos>235)p.pos=-235;if(p.pos<-235)p.pos=235;
+  var x=p.vertical?p.line+p.sideOff:p.pos,z=p.vertical?p.pos:p.line+p.sideOff;
+  var jumpY=p.jumpT>0?Math.sin((0.45-p.jumpT)/0.45*Math.PI)*0.55:0;
+  p.g.position.set(x,jumpY,z);
+  p.bubble.step(dt);
+  if(p.reactT>0){p.aL.rotation.z=2.4;p.aR.rotation.z=-2.4;}
   p.g.rotation.y=p.vertical?(p.dir>0?Math.PI:0):(p.dir>0?-Math.PI/2:Math.PI/2);
   /* natural gait: stride freq from speed, opposite arm swing, knee bend in
      swing phase, ankle roll, hip sway/yaw, double-bob, slight forward lean */
-  p.gait=(p.gait||p.phase)+dt*(2.1+p.speed*2.7);
+  p.gait=(p.gait||p.phase)+dt*(2.1+p.speed*runMul*2.7);
   var s=Math.sin(p.gait),c=Math.cos(p.gait);
   p.lL.rotation.x=s*0.58;p.lR.rotation.x=-s*0.58;
   p.kL.rotation.x=-Math.max(0,Math.sin(p.gait-0.7))*0.95;
@@ -9224,7 +9272,7 @@ function step(dt){
   if(p.fL){p.fL.rotation.x=-s*0.32+Math.max(0,c)*0.18;
           p.fR.rotation.x=s*0.32+Math.max(0,-c)*0.18;}
   p.aL.rotation.x=-s*0.5;p.aR.rotation.x=s*0.5;
-  p.aL.rotation.z=0.09;p.aR.rotation.z=-0.09;
+  if(p.reactT<=0){p.aL.rotation.z=0.09;p.aR.rotation.z=-0.09;}
   if(p.eL){p.eL.rotation.x=0.32+Math.max(0,-s)*0.55;
            p.eR.rotation.x=0.32+Math.max(0,s)*0.55;
    p.body.position.y=Math.abs(Math.sin(p.gait))*0.045;
@@ -9235,7 +9283,58 @@ function step(dt){
   if(p.mixer)p.mixer.update(dt);
  });
  traffic.forEach(function(t){
-  t.pos+=t.dir*t.speed*dt;if(t.pos>240)t.pos=-240;if(t.pos<-240)t.pos=240;
+  var ahead=owBlockAhead(t.vertical,t.line,t.pos,t.dir,me.x,me.z);
+  var blocked=ahead>0&&Math.abs(me.speed)<7;
+  t.bubble.step(dt);
+  if(t.state==='drive'){
+   if(blocked){
+    /* brake to a stop ~7m behind the player */
+    var target=Math.max(0,(ahead-7)*0.9);
+    t.curSpeed=Math.max(target,t.curSpeed-16*dt);
+    if(ahead<13&&t.curSpeed<0.6){t.state='wait';t.waitT=0;t.honkT=0.2;}
+   }else t.curSpeed=Math.min(t.baseSpeed,t.curSpeed+7*dt);
+  }else if(t.state==='wait'){
+   t.curSpeed=0;t.waitT+=dt;t.honkT-=dt;
+   if(t.honkT<=0){t.honkT=1.3+Math.random()*0.9;honkSound(ahead>0?ahead:12);t.bubble.say('ביפ ביפ!',0.9);}
+   if(!blocked){t.state='drive';t.waitT=0;}
+   else if(t.getsOut&&t.waitT>3.5){t.state='out';t.exitT=0;t.driver.g.visible=true;t.bubble.say(OW_SHOUTS[Math.floor(Math.random()*OW_SHOUTS.length)],2.4);}
+   else if(t.waitT>9){t.state='around';} /* impatient: go around */
+  }else if(t.state==='out'){
+   t.curSpeed=0;t.exitT+=dt;
+   var dx2=t.vertical?t.line+2.6:t.pos,dz2=t.vertical?t.pos:t.line+2.6;
+   /* walk from door toward the player, stop a few meters away, gesture */
+   var tx=me.x+(dx2-me.x)*0.35,tz=me.z+(dz2-me.z)*0.35;
+   var wx=tx-t.driver.g.position.x,wz=tz-t.driver.g.position.z,wd=Math.sqrt(wx*wx+wz*wz);
+   if(t.exitT<0.1)t.driver.g.position.set(dx2,0,dz2);
+   else if(wd>0.4){var ws=Math.min(wd,2.6*dt);t.driver.g.position.x+=wx/wd*ws;t.driver.g.position.z+=wz/wd*ws;
+    t.driver.g.rotation.y=Math.atan2(-(wx/wd),-(wz/wd));}
+   else t.driver.g.rotation.y=Math.atan2(-(me.x-t.driver.g.position.x),-(me.z-t.driver.g.position.z));
+   var wave=Math.sin(now*7)*0.7;
+   t.driver.aL.rotation.z=2.6+wave;t.driver.aR.rotation.z=-2.6-wave;
+   t.driver.aL.rotation.x=0;t.driver.aR.rotation.x=0;
+   t.driver.g.position.y=Math.abs(Math.sin(now*7))*0.06;
+   if(t.exitT>2.2&&t.exitT<2.3)t.bubble.say(OW_SHOUTS[Math.floor(Math.random()*OW_SHOUTS.length)],2.2);
+   if(!blocked||t.exitT>11)t.state='return';
+  }else if(t.state==='return'){
+   t.curSpeed=0;
+   var rx=t.vertical?t.line+2.6:t.pos,rz=t.vertical?t.pos:t.line+2.6;
+   var rdx=rx-t.driver.g.position.x,rdz=rz-t.driver.g.position.z,rd=Math.sqrt(rdx*rdx+rdz*rdz);
+   if(rd<0.5){t.driver.g.visible=false;t.driver.g.position.y=0;t.state=blocked?'around':'drive';t.waitT=0;}
+   else{var rs=Math.min(rd,3*dt);t.driver.g.position.x+=rdx/rd*rs;t.driver.g.position.z+=rdz/rd*rs;
+    t.driver.g.rotation.y=Math.atan2(-(rdx/rd),-(rdz/rd));
+    t.driver.aL.rotation.z=0.09;t.driver.aR.rotation.z=-0.09;
+    var gs=Math.sin(now*10);t.driver.lL.rotation.x=gs*0.6;t.driver.lR.rotation.x=-gs*0.6;
+    t.driver.aL.rotation.x=-gs*0.5;t.driver.aR.rotation.x=gs*0.5;}
+  }else if(t.state==='around'){
+   /* shift one lane over, pass the player, merge back */
+   var wantOff=blocked?5.2:0;
+   t.laneOff+=(wantOff-t.laneOff)*Math.min(1,dt*1.4);
+   t.curSpeed=Math.min(6,t.curSpeed+6*dt);
+   if(!blocked&&Math.abs(t.laneOff)<0.3){t.laneOff=0;t.state='drive';}
+  }
+  if(t.state!=='around'&&t.laneOff!==0)t.laneOff*=Math.max(0,1-dt*1.2);
+  t.line=t.baseLine+t.laneOff*(t.dir>0?1:-1);
+  t.pos+=t.dir*t.curSpeed*dt;if(t.pos>240)t.pos=-240;if(t.pos<-240)t.pos=240;
   var x=t.vertical?t.line:t.pos,z=t.vertical?t.pos:t.line;
   t.g.position.set(x,0,z);
   t.g.rotation.y=t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2);
@@ -9404,7 +9503,7 @@ addEventListener('resize',function(){
 addEventListener('beforeunload',function(){
  if(running&&window.__apexRtdbReq)window.__apexRtdbReq('DELETE','world/players/'+myId).catch(function(){});
 });
-window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState}}};
+window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState},owBlockAhead:owBlockAhead,traffic:function(){return traffic},people:function(){return people}}};
 })();
 </script>
 </body>
