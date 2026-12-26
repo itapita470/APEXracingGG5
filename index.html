@@ -7096,7 +7096,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  var myKey=null,myName=null,subKey=null,links=[],invite=null;
  var unsubLinks=null,unsubInvite=null,popupShownFor=0;
  var presence={},unsubPresence={},joinReq=null,unsubJoinReq=null,joinPopupShownFor=0;
- var sentJoinReq={},presenceSig='',presenceWrittenAt=0,dirPublishedFor=null,linksById={},retryAt=0;
+ var sentJoinReq={},presenceSig='',presenceWrittenAt=0,dirPublishedFor=null,dirPublishedAt=0,dirPublishFailed=false,linksById={},retryAt=0;
  function normName(t){return String(t==null?'':t).trim().replace(/\s+/g,' ')}
  function normKey(t){return normName(t).toLowerCase()}
  function identity(){var u=window.APEX_PLAYER;
@@ -7291,12 +7291,16 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      setTimeout(function(){subKey=null;subscribe()},5000)}
  }
  function publishDirectory(id){
-   if(!id||!db()||dirPublishedFor===id.key)return;
-   dirPublishedFor=id.key;
-   try{db().collection('usernames').doc(encodeURIComponent(id.key))
-     .set({name:id.name,key:id.key,uid:id.uid||null,t:Date.now()})
-     .catch(function(e){console.log('[friends] directory publish error',e);dirPublishedFor=null})}
-   catch(e){console.log('[friends] directory error',e);dirPublishedFor=null}
+   id=id||identity();
+   if(!id||!db())return;
+   if(dirPublishedFor===id.key&&!dirPublishFailed&&Date.now()-dirPublishedAt<60000)return;
+   dirPublishedFor=id.key;dirPublishedAt=Date.now();
+   var data={name:id.name,key:id.key,uid:id.uid||null,t:Date.now()};
+   var ids=[id.key];var enc=encodeURIComponent(id.key);if(enc!==id.key)ids.push(enc);
+   Promise.all(ids.map(function(docId){return db().collection('usernames').doc(docId).set(data)}))
+     .then(function(){dirPublishFailed=false;console.log('[friends] directory published',id.key)})
+     .catch(function(e){dirPublishFailed=true;console.log('[friends] directory publish error',e);
+       status('שגיאה ברישום השם שלך ('+(e.code||e.message||e)+') — מנסה שוב...','#f87171')});
  }
  function subscribe(){
    var id=identity(),key=id?id.key:null;
@@ -7367,7 +7371,13 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    status('מחפש את '+raw+'...');
    try{
      try{
-       var dirSnap=await db().collection('usernames').doc(encodeURIComponent(toKey)).get();
+       var dirSnap=await db().collection('usernames').doc(toKey).get();
+       if(!dirSnap.exists&&encodeURIComponent(toKey)!==toKey)
+         dirSnap=await db().collection('usernames').doc(encodeURIComponent(toKey)).get();
+       if(!dirSnap.exists){
+         var q=await db().collection('usernames').where('key','==',toKey).limit(1).get();
+         if(!q.empty)dirSnap=q.docs[0];
+       }
        if(!dirSnap.exists){
          status('לא נמצא משתמש בשם הזה ❌ בדוק את השם בדיוק כמו שהוא מופיע אצלו ב־FRIENDS, ושהוא נכנס למשחק אחרי העדכון','#f87171');
          return;
@@ -7467,7 +7477,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  addInput.addEventListener('keydown',function(e){if(e.key==='Enter')sendRequest();e.stopPropagation()});
  window.addEventListener('apex:login',function(){subKey=null;subscribe()});
  window.addEventListener('beforeunload',function(){clearPresence(myKey)});
- setInterval(function(){subscribe();publishPresence();render()},1000);
+ setInterval(function(){subscribe();publishDirectory();publishPresence();render()},1000);
  subscribe();publishPresence();render();
 })();
 </script>
