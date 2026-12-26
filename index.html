@@ -777,6 +777,10 @@
         <input id="friendsAddName" type="text" dir="auto" maxlength="24" placeholder="שם המשתמש של החבר" style="flex:1;min-width:0;background:#020617;border:2px solid #38bdf8;border-radius:12px;padding:10px;color:#fff;font-weight:900;outline:none" />
         <button id="btnFriendsAdd" class="btn-race" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:900;cursor:pointer">שלח בקשה 📨</button>
       </div>
+      <div id="friendsMyNameRow" style="display:none;align-items:center;gap:7px;margin-bottom:9px;background:rgba(14,116,233,.16);border:1.5px solid rgba(56,189,248,.5);border-radius:12px;padding:8px 10px">
+        <div style="flex:1;min-width:0;font-size:12px;font-weight:800;color:#bae6fd;line-height:1.4">השם שלך: <span id="friendsMyName" dir="auto" style="color:#fff;font-size:14px;font-weight:900"></span><br>ככה חברים מוסיפים אותך</div>
+        <button id="btnFriendsCopyName" class="btn-race" style="background:#2563eb;color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:900;cursor:pointer">📋 העתק</button>
+      </div>
       <div id="friendsReqStatus" style="font-size:12px;font-weight:800;color:#bae6fd;margin-top:8px;line-height:1.4"></div>
       <div id="friendsInviteBanner"></div>
     </div>
@@ -7092,16 +7096,18 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  var myKey=null,myName=null,subKey=null,links=[],invite=null;
  var unsubLinks=null,unsubInvite=null,popupShownFor=0;
  var presence={},unsubPresence={},joinReq=null,unsubJoinReq=null,joinPopupShownFor=0;
- var sentJoinReq={},presenceSig='',presenceWrittenAt=0;
+ var sentJoinReq={},presenceSig='',presenceWrittenAt=0,dirPublishedFor=null,linksById={},retryAt=0;
+ function normName(t){return String(t==null?'':t).trim().replace(/\s+/g,' ')}
+ function normKey(t){return normName(t).toLowerCase()}
  function identity(){var u=window.APEX_PLAYER;
-   if(u&&!u.guest&&u.username&&String(u.username).trim()&&u.username!=='אורח')
-     return{name:String(u.username).trim(),key:String(u.username).trim().toLowerCase()};
+   if(u&&!u.guest&&u.username&&normName(u.username)&&normName(u.username)!=='אורח')
+     return{name:normName(u.username),key:normKey(u.username),uid:u.uid||null};
    return null}
  function db(){return window.__apexDb||null}
  function pairId(a,b){return [a,b].sort().map(function(k){return encodeURIComponent(k)}).join('__')}
  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
  function status(msg,color){var el=$('friendsReqStatus');if(el){el.textContent=msg||'';el.style.color=color||'#bae6fd'}}
- function otherKey(l){return l.users&&l.users[0]===myKey?l.users[1]:(l.users?l.users[0]:'')}
+ function otherKey(l){if(!l.users)return '';return normKey(l.users[0])===myKey?normKey(l.users[1]):normKey(l.users[0])}
  function otherName(l){var k=otherKey(l);return (l.names&&l.names[k])||k}
  function btn(act,id,key,label,bg){return '<button class="btn-race" data-friend-act="'+act+'" data-friend-id="'+esc(id)+'" data-friend-key="'+esc(key)+'" style="background:'+bg+';color:#fff;border:none;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:900;cursor:pointer">'+label+'</button>'}
  function row(l,buttons,sub){
@@ -7120,11 +7126,14 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  function setList(id,html){var el=$(id);if(el&&el.__lastHtml!==html){el.__lastHtml=html;el.innerHTML=html}}
  function render(){
    var guest=!myKey;
+   var mnr=$('friendsMyNameRow'),mn=$('friendsMyName');
+   if(mnr)mnr.style.display=guest?'none':'flex';
+   if(mn&&myName)mn.textContent=myName;
    var gm=$('friendsGuestMsg'),ar=$('friendsAddRow');
    if(gm)gm.style.display=guest?'block':'none';
    if(ar)ar.style.display=guest?'none':'flex';
-   var incoming=links.filter(function(l){return l.status==='pending'&&l.from!==myKey});
-   var outgoing=links.filter(function(l){return l.status==='pending'&&l.from===myKey});
+   var incoming=links.filter(function(l){return l.status==='pending'&&normKey(l.from)!==myKey});
+   var outgoing=links.filter(function(l){return l.status==='pending'&&normKey(l.from)===myKey});
    var friends=links.filter(function(l){return l.status==='accepted'});
    setList('friendsIncoming',guest?empty('התחבר עם חשבון כדי לראות בקשות 🔐')
      :incoming.length?incoming.map(function(l){return row(l,btn('accept',l.id,otherKey(l),'אשר ✅','#16a34a')+btn('decline',l.id,otherKey(l),'דחה ❌','#dc2626'))}).join('')
@@ -7234,7 +7243,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        unsubPresence[k]=db().collection('presence').doc(encodeURIComponent(k))
          .onSnapshot(function(snap){
            presence[k]=snap.exists?snap.data():null;render();
-         },function(err){console.log('[friends] presence read error',k,err)});
+         },function(err){listenerError('נוכחות',err)});
      }catch(e){console.log('[friends] presence sub error',e)}
    });
  }
@@ -7275,6 +7284,20 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        .set({status:'declined',from:myKey,fromName:myName,t:Date.now()});
    }catch(e){console.log('[friends] decline notice error',e)}
  }
+ function listenerError(what,err){
+   console.log('[friends] '+what+' error',err);
+   status('שגיאת חיבור חברים ('+what+'): '+(err.code||err.message||err)+' — מנסה שוב...','#f87171');
+   if(Date.now()>retryAt){retryAt=Date.now()+5000;
+     setTimeout(function(){subKey=null;subscribe()},5000)}
+ }
+ function publishDirectory(id){
+   if(!id||!db()||dirPublishedFor===id.key)return;
+   dirPublishedFor=id.key;
+   try{db().collection('usernames').doc(encodeURIComponent(id.key))
+     .set({name:id.name,key:id.key,uid:id.uid||null,t:Date.now()})
+     .catch(function(e){console.log('[friends] directory publish error',e);dirPublishedFor=null})}
+   catch(e){console.log('[friends] directory error',e);dirPublishedFor=null}
+ }
  function subscribe(){
    var id=identity(),key=id?id.key:null;
    if(key===subKey){if(id)myName=id.name;return}
@@ -7291,19 +7314,27 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    var jp=$('apexJoinRequestPopup');if(jp)jp.remove();
    render();
    if(!myKey)return;
+   publishDirectory(id);
+   linksById={};
    try{
-     unsubLinks=db().collection('friendLinks').where('users','array-contains',myKey)
+     var legacyKey=String(id.name).trim().toLowerCase();
+     var queryKeys=legacyKey&&legacyKey!==myKey?[myKey,legacyKey]:[myKey];
+     var unsubs=queryKeys.map(function(qk){
+       return db().collection('friendLinks').where('users','array-contains',qk)
        .onSnapshot(function(snap){
-         links=snap.docs.map(function(d){var v=d.data()||{};v.id=d.id;return v})
-           .filter(function(l){return l.users&&l.users.length===2});
+         snap.docs.forEach(function(d){var v=d.data()||{};v.id=d.id;
+           if(v.users&&v.users.length===2)linksById[d.id]=v;else delete linksById[d.id]});
+         links=Object.keys(linksById).map(function(k){return linksById[k]});
          syncPresenceSubs();render();
-       },function(err){console.log('[friends] links error',err);status('שגיאת שרת חברים: '+(err.code||err.message||err),'#f87171')});
+       },function(err){listenerError('בקשות',err)});
+     });
+     unsubLinks=function(){unsubs.forEach(function(u){try{u()}catch(e){}})};
      unsubInvite=db().collection('partyInvites').doc(encodeURIComponent(myKey))
        .onSnapshot(function(snap){
          var d=snap.exists?snap.data():null;
          if(d&&d.code&&d.from!==myKey&&Date.now()-(d.t||0)<10*60*1000){invite=d;render();showInvitePopup()}
          else{invite=null;var pp=$('apexPartyInvitePopup');if(pp)pp.remove();render()}
-       },function(err){console.log('[friends] invite error',err)});
+       },function(err){listenerError('הזמנות',err)});
      unsubJoinReq=db().collection('joinRequests').doc(encodeURIComponent(myKey))
        .onSnapshot(function(snap){
          var d=snap.exists?snap.data():null;
@@ -7316,38 +7347,53 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
          }
          if(!d.code||myPartyCode()!==d.code){joinReq=null;render();return}
          joinReq=d;render();showJoinPopup();
-       },function(err){console.log('[friends] joinRequests error',err)});
+       },function(err){listenerError('בקשות הצטרפות',err)});
    }catch(e){console.log('[friends] subscribe error',e)}
  }
  async function sendRequest(){
    if(!myKey){status('צריך חשבון כדי להוסיף חברים 🔐','#fbbf24');return}
-   var raw=addInput.value.trim();
+   var raw=normName(addInput.value);
    if(!raw){addInput.focus();return}
-   var toKey=raw.toLowerCase();
+   var toKey=normKey(raw);
    if(toKey===myKey){status('אי אפשר להוסיף את עצמך 😅','#fbbf24');return}
    if(!db()){status('השרת עוד נטען, נסה שוב בעוד רגע','#fbbf24');return}
    var existing=links.filter(function(l){return otherKey(l)===toKey})[0];
    if(existing){
      if(existing.status==='accepted')status('אתם כבר חברים ✅','#4ade80');
-     else if(existing.from===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
+     else if(normKey(existing.from)===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
      else status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');
      return;
    }
-   status('שולח בקשה ל־'+raw+'...');
+   status('מחפש את '+raw+'...');
    try{
+     try{
+       var dirSnap=await db().collection('usernames').doc(encodeURIComponent(toKey)).get();
+       if(!dirSnap.exists){
+         status('לא נמצא משתמש בשם הזה ❌ בדוק את השם בדיוק כמו שהוא מופיע אצלו ב־FRIENDS, ושהוא נכנס למשחק אחרי העדכון','#f87171');
+         return;
+       }
+       var dir=dirSnap.data()||{};
+       if(dir.key)toKey=normKey(dir.key);
+       if(dir.name)raw=normName(dir.name);
+       if(toKey===myKey){status('אי אפשר להוסיף את עצמך 😅','#fbbf24');return}
+     }catch(dirErr){
+       console.log('[friends] directory lookup error',dirErr);
+       status('לא הצליח לבדוק את השם ('+(dirErr.code||dirErr.message||dirErr)+') — שולח בכל זאת...','#fbbf24');
+     }
+     status('שולח בקשה ל־'+raw+'...');
      var ref=db().collection('friendLinks').doc(pairId(myKey,toKey));
      var snap=await ref.get();
      if(snap.exists){
        var d=snap.data()||{};
        if(d.status==='accepted')status('אתם כבר חברים ✅','#4ade80');
-       else if(d.from===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
+       else if(normKey(d.from)===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
        else status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');
        return;
      }
      var names={};names[myKey]=myName;names[toKey]=raw;
      await ref.set({users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()});
      addInput.value='';
-     status('הבקשה נשלחה ל־'+raw+' 📨 אם השם מדויק, הוא יראה אותה בבקשות הנכנסות','#4ade80');
+     status('הבקשה נשלחה ל־'+raw+' 📨 הוא יראה אותה בבקשות הנכנסות ב־FRIENDS','#4ade80');
    }catch(e){console.log('[friends] send error',e);status('לא הצליח לשלוח: '+(e.code||e.message||e),'#f87171')}
  }
  function ensurePartyCode(cb){
@@ -7410,6 +7456,14 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    if(b)onAction(b.getAttribute('data-friend-act'),'','');
  });
  $('btnFriendsAdd').onclick=sendRequest;
+ var copyNameBtn=$('btnFriendsCopyName');
+ if(copyNameBtn)copyNameBtn.onclick=function(){
+   if(!myName)return;
+   var done=function(){status('השם שלך הועתק: '+myName+' 📋 שלח אותו לחבר','#4ade80')};
+   if(navigator.clipboard&&navigator.clipboard.writeText)
+     navigator.clipboard.writeText(myName).then(done).catch(function(){status('השם שלך: '+myName,'#bae6fd')});
+   else status('השם שלך: '+myName,'#bae6fd');
+ };
  addInput.addEventListener('keydown',function(e){if(e.key==='Enter')sendRequest();e.stopPropagation()});
  window.addEventListener('apex:login',function(){subKey=null;subscribe()});
  window.addEventListener('beforeunload',function(){clearPresence(myKey)});
