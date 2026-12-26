@@ -2611,6 +2611,7 @@
         const playerCurrentLane = Math.max(0, Math.min(NUM_LANES - 1, Math.round(((p.x - roadCenterAt(state.distance)) + ROAD_WIDTH * 0.5) / LANE_WIDTH - 0.5)));
 
         for (const t of state.traffic) {
+          if (roadCurveEnabled() && Math.abs(roundaboutDelta(state.distance - t.z)) < 58) continue; /* בכיכר לא מחליפים נתיב */
           const inSameLane = t.lane === playerCurrentLane || t.targetLane === playerCurrentLane || Math.abs(t.x - p.x) < 2.3;
           // מכוניות שבנתיב שלך גם מקרוב וגם מרחוק
           if (inSameLane && t.z < 6.0 && t.z > -95) {
@@ -2795,17 +2796,37 @@
         const center = k * ROAD_CYCLE + ROUNDABOUT_AT;
         return { center, z: state.distance - center, ahead: center - state.distance };
       }
-      function roundaboutAvoidX(relX, worldDist) {
-        if (!roadCurveEnabled()) return 0;
+      function roundaboutDelta(worldDist) {
         let d = (((worldDist - ROUNDABOUT_AT) % ROAD_CYCLE) + ROAD_CYCLE) % ROAD_CYCLE;
         if (d > ROAD_CYCLE / 2) d -= ROAD_CYCLE;
-        if (Math.abs(d) > 46) return 0;
-        const bump = Math.cos(d / 46 * Math.PI * 0.5);
-        const side = relX >= 0 ? 1 : -1;
-        const desired = Math.abs(relX) < 3 ? 4.55 : 6.1;
-        return side * Math.max(0, desired - Math.abs(relX)) * bump * bump;
+        return d;
       }
-      window.__apexRoadCurve = { centerAt: roadCenterAt, slopeAt: roadSlopeAt, roundaboutInfo, cycle: ROAD_CYCLE, roundaboutAt: ROUNDABOUT_AT };
+      /* רדיוס טבעת לפי נתיב: פנימי קרוב לאי אך עם מרווח לרוחב הרכב, חיצוני רחוק יותר */
+      function roundaboutLaneRadius(relX, halfW) {
+        const hw = Math.max(0.3, halfW || 0.925);
+        const inner = Math.max(4.85, ROUNDABOUT_R + hw + 0.5);
+        return Math.abs(relX) < 3 ? inner : Math.max(6.5, inner + 1.65);
+      }
+      function roundaboutInfluence(worldDist) {
+        const a = Math.abs(roundaboutDelta(worldDist));
+        if (a >= 52) return 0;
+        if (a <= 14) return 1;
+        const t = (52 - a) / 38;
+        return t * t * (3 - 2 * t); /* smoothstep: כניסה ויציאה חלקות */
+      }
+      /* יעד יחסי למרכז הכביש: מהנתיב אל טבעת הכיכר באותו צד, בלי לחצות את האי */
+      function roundaboutTargetRelX(relX, worldDist, halfW, radiusOverride) {
+        if (!roadCurveEnabled()) return relX;
+        const influence = roundaboutInfluence(worldDist);
+        if (influence <= 0) return relX;
+        const side = relX >= 0 ? 1 : -1;
+        const radius = radiusOverride || roundaboutLaneRadius(relX, halfW);
+        return relX + (side * radius - relX) * influence;
+      }
+      function roundaboutAvoidX(relX, worldDist, halfW) {
+        return roundaboutTargetRelX(relX, worldDist, halfW) - relX;
+      }
+      window.__apexRoadCurve = { centerAt: roadCenterAt, slopeAt: roadSlopeAt, roundaboutInfo, roundaboutDelta, roundaboutLaneRadius, roundaboutInfluence, roundaboutTargetRelX, cycle: ROAD_CYCLE, roundaboutAt: ROUNDABOUT_AT, roundaboutR: ROUNDABOUT_R };
 
       const state = {
         screen: 'MENU',
@@ -4864,14 +4885,14 @@
           let mesh = null;
           if (useWebGL && scene) {
             mesh = createTrafficCarMesh(type, color);
-            mesh.position.set(getLaneCenterX(lane) + roadCenterForZ(zSpawn) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - zSpawn), 0, zSpawn);
+            mesh.position.set(getLaneCenterX(lane) + roadCenterForZ(zSpawn) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - zSpawn, (type === 'TRUCK' || type === 'BUS' ? 2.35 : 1.85) * 0.5), 0, zSpawn);
             scene.add(mesh);
           }
 
           state.traffic.push({
             lane,
             targetLane: lane,
-            x: getLaneCenterX(lane) + roadCenterForZ(zSpawn) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - zSpawn),
+            x: getLaneCenterX(lane) + roadCenterForZ(zSpawn) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - zSpawn, (type === 'TRUCK' || type === 'BUS' ? 2.35 : 1.85) * 0.5),
             z: zSpawn,
             speed,
             type,
@@ -5932,15 +5953,23 @@
             const relSpeed = p.speed - t.speed;
             /* מכוניות עוצרות באדום */
             let effSpeed = t.speed;
+            const trafficHalfW = t.width * 0.5;
+            let rbDeltaNow = roundaboutDelta(state.distance - t.z);
+            const inRoundaboutZone = isRealistic && Math.abs(rbDeltaNow) < 58;
             if (isRealistic) {
               const redAhead = state.trafficLights.find(tl => tl.phase === 'RED' && tl.z < t.z && t.z - tl.z < 16);
               if (redAhead) effSpeed = Math.max(0, t.speed * Math.max(0, (t.z - redAhead.z - 6) / 10));
-              const rbDist = Math.abs(((state.distance - t.z - ROUNDABOUT_AT) % ROAD_CYCLE + ROAD_CYCLE) % ROAD_CYCLE);
-              if (Math.min(rbDist, ROAD_CYCLE - rbDist) < 55) effSpeed = Math.min(effSpeed, 8.5); /* מאטים בכיכר */
+              if (inRoundaboutZone) {
+                /* מאטים בהדרגה לקראת הכיכר, ובתוכה נוסעים לאט מסביב לאי */
+                const rbCap = Math.abs(rbDeltaNow) <= 30 ? 7.5 : 7.5 + (Math.abs(rbDeltaNow) - 30) / 28 * 4.5;
+                effSpeed = Math.min(effSpeed, rbCap);
+              }
             }
+            t.effSpeed = effSpeed;
             t.z += (p.speed - effSpeed) * dt;
+            rbDeltaNow = roundaboutDelta(state.distance - t.z);
 
-            if (t.z < -45 && t.lane === t.targetLane) {
+            if (!inRoundaboutZone && t.z < -45 && t.lane === t.targetLane) {
               t.laneChangeTimer -= dt;
               if (t.laneChangeTimer <= 0 && Math.random() < 0.35) {
                 const candidate = t.lane + (Math.random() < 0.5 ? -1 : 1);
@@ -5968,10 +5997,61 @@
                 if (b) { b.material.color.set(braking ? 0xff0000 : 0x991b1b); b.scale.set(1, 1, 1); }
               });
             }
-            const targetX = getLaneCenterX(t.targetLane) + roadCenterForZ(t.z) + roundaboutAvoidX(getLaneCenterX(t.targetLane), state.distance - t.z);
-            const laneMoveSpeed = t.honkedBoost ? 9.5 : 3.2;
-            t.x += (targetX - t.x) * Math.min(1, laneMoveSpeed * dt);
-            if (Math.abs((t.x - roadCenterForZ(t.z) - roundaboutAvoidX(getLaneCenterX(t.targetLane), state.distance - t.z)) - getLaneCenterX(t.targetLane)) < 0.12) {
+            /* כיכר: נועלים צד ורדיוס בכניסה לאזור, כדי שמעבר נתיב/צפירה לא יחצה את האי */
+            const trafficWorldDist = state.distance - t.z;
+            const trafficRoadCenter = roadCenterForZ(t.z);
+            if (inRoundaboutZone) {
+              if (!t.rbSide) {
+                const relNow = t.x - trafficRoadCenter;
+                t.rbSide = relNow !== 0 ? Math.sign(relNow) : (getLaneCenterX(t.targetLane) >= 0 ? 1 : -1);
+                t.rbRadius = roundaboutLaneRadius(getLaneCenterX(t.targetLane), trafficHalfW);
+              }
+            } else {
+              t.rbSide = 0;
+              t.rbRadius = 0;
+            }
+            const targetRelX = inRoundaboutZone
+              ? roundaboutTargetRelX(t.rbSide * Math.abs(getLaneCenterX(t.targetLane)), trafficWorldDist, trafficHalfW, t.rbRadius)
+              : getLaneCenterX(t.targetLane);
+            const targetX = trafficRoadCenter + targetRelX;
+            const prevTrafficX = t.x;
+            if (inRoundaboutZone) {
+              /* היגוי חלק ומוגבל מהירות אל טבעת הכיכר, בלי קפיצות הצידה */
+              const desiredLatVx = Math.max(-2.1, Math.min(2.1, (targetX - t.x) * 2.4));
+              t.latVx = (t.latVx || 0) + (desiredLatVx - (t.latVx || 0)) * Math.min(1, 3.2 * dt);
+              t.x += t.latVx * dt;
+            } else {
+              const laneMoveSpeed = t.honkedBoost ? 9.5 : 3.2;
+              t.x += (targetX - t.x) * Math.min(1, laneMoveSpeed * dt);
+              t.latVx = dt > 0 ? (t.x - prevTrafficX) / dt : 0;
+            }
+            if (isRealistic) {
+              /* דחיפת אי לתנועה: מרכז הרכב לא נכנס לרדיוס האי + חצי רוחב + מרווח */
+              const rbCenterDist = Math.round((trafficWorldDist - ROUNDABOUT_AT) / ROAD_CYCLE) * ROAD_CYCLE + ROUNDABOUT_AT;
+              const rbD = trafficWorldDist - rbCenterDist;
+              /* לפי מלבן הרכב כולו (רוחב+אורך), כדי שגם פינת משאית/אוטובוס לא תחתוך את האי */
+              const rbLongGap = Math.max(0, Math.abs(rbD) - t.length * 0.5);
+              const rbClearR = ROUNDABOUT_R + 0.2;
+              if (rbLongGap < rbClearR) {
+                const rbCenterX = roadCenterAt(rbCenterDist);
+                const neededAbsDx = trafficHalfW + Math.sqrt(Math.max(0, rbClearR * rbClearR - rbLongGap * rbLongGap));
+                const dxNow = t.x - rbCenterX;
+                if (Math.abs(dxNow) < neededAbsDx) {
+                  const pushSide = t.rbSide || (dxNow !== 0 ? Math.sign(dxNow) : (getLaneCenterX(t.targetLane) >= 0 ? 1 : -1));
+                  t.x = rbCenterX + pushSide * neededAbsDx;
+                }
+              }
+            }
+            /* yaw משיק למסלול: האף פונה לכיוון הנסיעה בפועל, גם סביב האי */
+            if (dt > 0) {
+              const measuredLatVx = (t.x - prevTrafficX) / dt;
+              /* בכיכר ה־yaw מההיגוי עצמו, לא מדחיפת האי */
+              const steerLatVx = inRoundaboutZone ? (t.latVx || 0) : measuredLatVx;
+              const relLatVx = steerLatVx - roadSlopeAt(trafficWorldDist) * Math.max(0, effSpeed);
+              const desiredYaw = Math.max(-0.38, Math.min(0.38, -Math.atan2(relLatVx, Math.max(4, effSpeed))));
+              t.headingYaw = (t.headingYaw || 0) + (desiredYaw - (t.headingYaw || 0)) * Math.min(1, 5 * dt);
+            }
+            if (!inRoundaboutZone && Math.abs((t.x - roadCenterForZ(t.z)) - getLaneCenterX(t.targetLane)) < 0.12) {
               t.lane = t.targetLane;
               t.honkedBoost = false;
             }
@@ -6156,7 +6236,7 @@
           for (const t of state.traffic) {
             if (t.mesh) {
               t.mesh.position.set(t.x, 0, t.z);
-              t.mesh.rotation.y = -Math.atan(roadSlopeAt(state.distance - t.z)) - Math.max(-0.22, Math.min(0.22, (getLaneCenterX(t.targetLane) - (t.x - roadCenterForZ(t.z))) * 0.05));
+              t.mesh.rotation.y = -Math.atan(roadSlopeAt(state.distance - t.z)) + (typeof t.headingYaw === 'number' ? t.headingYaw : -Math.max(-0.22, Math.min(0.22, (getLaneCenterX(t.targetLane) - (t.x - roadCenterForZ(t.z))) * 0.05)));
               const blinkLeft = t.mesh.getObjectByName('blinkLeft');
               const blinkRight = t.mesh.getObjectByName('blinkRight');
               const blinkOn = Math.floor(performance.now() / 220) % 2 === 0;
