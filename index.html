@@ -3771,7 +3771,7 @@
           /* מחסן/מוסך תצוגה ללובי — הרכב מסתובב על במה, לא על הכביש */
           showroomMesh = new THREE.Group();
           const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.35, metalness: 0.4 });
-          const floor = new THREE.Mesh(new THREE.BoxGeometry(30, 0.2, 30), floorMat);
+          const floor = new THREE.Mesh(new THREE.BoxGeometry(44, 0.2, 44), floorMat);
           floor.position.set(0, -0.1, -0.8);
           showroomMesh.add(floor);
           const platform = new THREE.Mesh(
@@ -3788,24 +3788,24 @@
           ring.position.set(0, 0.24, -0.8);
           showroomMesh.add(ring);
           const wallMat = new THREE.MeshStandardMaterial({ color: 0x232833, roughness: 0.9 });
-          const backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 9, 0.4), wallMat);
-          backWall.position.set(0, 4.5, -9);
+          const backWall = new THREE.Mesh(new THREE.BoxGeometry(44, 11, 0.4), wallMat);
+          backWall.position.set(0, 5.5, -17); /* רחוק ממסלול המצלמה (עד 12.5) כדי שלא תיכנס מאחורי הקיר והמסך יהפוך לאפור */
           showroomMesh.add(backWall);
           [-1, 1].forEach(side => {
-            const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 24), wallMat);
-            sideWall.position.set(side * 10, 4.5, -0.8);
+            const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 11, 38), wallMat);
+            sideWall.position.set(side * 17, 5.5, -0.8);
             showroomMesh.add(sideWall);
             const neon = new THREE.Mesh(
               new THREE.BoxGeometry(0.12, 0.12, 16),
               new THREE.MeshBasicMaterial({ color: side < 0 ? 0xff4d00 : 0x00d2ff })
             );
-            neon.position.set(side * 9.7, 5.6, -0.8);
+            neon.position.set(side * 16.7, 5.6, -0.8);
             showroomMesh.add(neon);
             const cabinet = new THREE.Mesh(
               new THREE.BoxGeometry(1.2, 2.2, 3.2),
               new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5, metalness: 0.4 })
             );
-            cabinet.position.set(side * 8.6, 1.1, -6.5);
+            cabinet.position.set(side * 15.6, 1.1, -12.5);
             showroomMesh.add(cabinet);
             for (let i = 0; i < 3; i++) {
               const tire = new THREE.Mesh(
@@ -3813,7 +3813,7 @@
                 new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.95 })
               );
               tire.rotation.x = Math.PI / 2;
-              tire.position.set(side * 8.4, 0.28 + i * 0.5, 3.6);
+              tire.position.set(side * 15.4, 0.28 + i * 0.5, 3.6);
               showroomMesh.add(tire);
             }
           });
@@ -3829,7 +3829,7 @@
             new THREE.BoxGeometry(7, 0.9, 0.15),
             new THREE.MeshBasicMaterial({ color: 0xff4d00 })
           );
-          sign.position.set(0, 6.4, -8.7);
+          sign.position.set(0, 6.4, -16.7);
           showroomMesh.add(sign);
           showroomMesh.visible = false;
           scene.add(showroomMesh);
