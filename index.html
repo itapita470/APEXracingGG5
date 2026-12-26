@@ -2138,7 +2138,7 @@
           saveData.shopOff = saveData.shopOff.includes(id) ? saveData.shopOff.filter(x => x !== id) : [...saveData.shopOff, id];
         }
         if (id.startsWith('horn_')) saveData.hornEquipped = saveData.hornEquipped === id ? null : id;
-        else if (id.startsWith('skin_') || id.startsWith('spray_')) saveData.shopEquipped = saveData.shopEquipped === id ? null : id;
+        else if (id.startsWith('skin_') || id.startsWith('spray_')) { saveData.shopEquipped = saveData.shopEquipped === id ? null : id; saveData.paintOverride = false; }
         persistSave();
         if (typeof syncMenuUI === 'function') syncMenuUI();
         if (typeof applyMapTheme === 'function') applyMapTheme();
@@ -2385,7 +2385,7 @@
         const colors = ['#ef4444','#f97316','#facc15','#22c55e','#06b6d4','#3b82f6','#a855f7','#ec4899','#111827','#f8fafc','#84cc16','#92400e'];
         const step = dir => {
           const i = colors.indexOf(saveData.carColor);
-          saveData.carColor = colors[(i + dir + colors.length) % colors.length];
+          saveData.carColor = colors[(i + dir + colors.length) % colors.length]; saveData.paintOverride = true; /* צבע ידני מנצח ספריי/סקין, המדבקה נשארת */
           persistSave();
           if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
           if (typeof applyMapTheme === 'function') applyMapTheme();
@@ -3271,7 +3271,8 @@
             const want = window.__apexModelForCar();
             if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
             (function riderTick() {
-              const isBike = typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().bike;
+              const ac = typeof getActiveCar === 'function' ? getActiveCar() : null;
+              const isBike = !!(ac && ac.bike);
               if (isBike && !window.__apexRider && typeof exteriorCarMesh !== 'undefined') {
                 const rider = new THREE.Group();
                 const jacket = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.8 });
@@ -3303,10 +3304,92 @@
                 });
                 rider.position.set(0, 0.02, 0.05); rider.scale.setScalar(1.05);
                 window.__apexRider = rider;
-                try { const gl = new THREE.GLTFLoader(); gl.load('https://polyfork.dev/cdn/riverside-jogger-9954ce.glb', g => { const m = g.scene; m.scale.setScalar(0.95); m.position.set(0, 0.12, 0.08); m.rotation.y = Math.PI; m.traverse(o => { if (o.name === 'LeftArm') { o.rotation.z += 1.2; o.rotation.y -= 0.7; } if (o.name === 'RightArm') { o.rotation.z -= 1.2; o.rotation.y += 0.7; } if (o.name === 'LeftForeArm' || o.name === 'RightForeArm') o.rotation.x -= 0.25; if (o.name === 'LeftUpLeg') o.rotation.x -= 0.35; if (o.name === 'RightUpLeg') o.rotation.x += 0.3; }); rider.children.slice().forEach(c => rider.remove(c)); rider.add(m); }); } catch (e) {}
                 exteriorCarMesh.add(rider);
+                try { const gl = new THREE.GLTFLoader(); gl.load('https://polyfork.dev/cdn/riverside-jogger-9954ce.glb', g => {
+                  const m = g.scene; m.scale.setScalar(0.95); m.position.set(0, 0, 0);
+                  m.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0));
+                  window.__apexRiderBones = {}; window.__apexRiderRest = {};
+                  m.traverse(o => { if (/^(Left|Right)(Arm|ForeArm|Hand|UpLeg|Leg|Foot)$/.test(o.name)) { window.__apexRiderBones[o.name] = o; window.__apexRiderRest[o.name] = o.quaternion.clone(); } });
+                  rider.children.slice().forEach(c => rider.remove(c)); rider.add(m);
+                  window.__apexRiderModelMesh = m; window.__apexRiderPosedFor = null;
+                  if (window.__apexPoseRider) window.__apexPoseRider();
+                }); } catch (e) {}
               }
-              if (window.__apexRider) window.__apexRider.visible = !!isBike;
+              /* פוזה לפי כלי: ידיים על גריפי הקידון, רגליים על משטח/פגים.
+                 נקודות במרחב exteriorCarMesh (קדימה = -z), נמדדו ממידות המודלים:
+                 קורקינט scale1.55 גובה קידון ~1.33 רוחב גריפים ±0.28;
+                 טורינג scale1.35; סיידקאר scale1.5 והאופנוע מוסט x≈+0.55. */
+              window.__apexPoseRider = function() {
+                const rider = window.__apexRider; if (!rider || !ac || !ac.bike) return;
+                const CFG = {
+                  BIKE_HOVER:   { pos: [0, 0.14, -0.04], scale: 1.0,  lean: 0.08, gripY: 1.30, gripZ: -0.29, gripX: 0.26, cx: 0,
+                                  footL: [-0.07, 0.22, -0.02], footR: [0.07, 0.22, 0.04] },
+                  BIKE_TOURING: { pos: [0, 0.30, 0.28],  scale: 0.96, lean: 0.24, gripY: 1.34, gripZ: -0.16, gripX: 0.33, cx: 0,
+                                  footL: [-0.29, 0.48, 0.02], footR: [0.29, 0.48, 0.02] },
+                  BIKE_SIDECAR: { pos: [0.55, 0.34, 0.30], scale: 0.96, lean: 0.22, gripY: 1.36, gripZ: -0.14, gripX: 0.31, cx: 0.55,
+                                  footL: [0.27, 0.52, 0.06], footR: [0.83, 0.52, 0.06] }
+                };
+                const cfg = CFG[ac.id] || CFG.BIKE_TOURING;
+                rider.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+                rider.scale.setScalar(cfg.scale);
+                const gripL = new THREE.Vector3(cfg.cx - cfg.gripX, cfg.gripY, cfg.gripZ);
+                const gripR = new THREE.Vector3(cfg.cx + cfg.gripX, cfg.gripY, cfg.gripZ);
+                const footL = new THREE.Vector3(cfg.footL[0], cfg.footL[1], cfg.footL[2]);
+                const footR = new THREE.Vector3(cfg.footR[0], cfg.footR[1], cfg.footR[2]);
+                const m = window.__apexRiderModelMesh, bones = window.__apexRiderBones;
+                if (m && bones && bones.LeftHand) {
+                  Object.keys(bones).forEach(k => bones[k].quaternion.copy(window.__apexRiderRest[k]));
+                  const qY = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI, 0));
+                  const qLean = new THREE.Quaternion().setFromEuler(new THREE.Euler(cfg.lean, 0, 0));
+                  m.quaternion.copy(qY).multiply(qLean);
+                  exteriorCarMesh.updateMatrixWorld(true);
+                  const aim = (bone, end, targetWorld) => {
+                    const bp = bone.getWorldPosition(new THREE.Vector3());
+                    const ep = end.getWorldPosition(new THREE.Vector3());
+                    const v1 = ep.sub(bp).normalize(), v2 = targetWorld.clone().sub(bp).normalize();
+                    const dq = new THREE.Quaternion().setFromUnitVectors(v1, v2);
+                    const qw = bone.getWorldQuaternion(new THREE.Quaternion());
+                    const qp = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+                    bone.quaternion.copy(qp.invert().multiply(dq.multiply(qw)));
+                    exteriorCarMesh.updateMatrixWorld(true);
+                  };
+                  const chain = (upper, lower, end, targetLocal) => {
+                    const tw = exteriorCarMesh.localToWorld(targetLocal.clone());
+                    for (let i = 0; i < 18; i++) { aim(lower, end, tw); aim(upper, end, tw); }
+                    return end.getWorldPosition(new THREE.Vector3()).distanceTo(tw);
+                  };
+                  const dL = chain(bones.LeftArm, bones.LeftForeArm, bones.LeftHand, gripL);
+                  const dR = chain(bones.RightArm, bones.RightForeArm, bones.RightHand, gripR);
+                  chain(bones.LeftUpLeg, bones.LeftLeg, bones.LeftFoot, footL);
+                  chain(bones.RightUpLeg, bones.RightLeg, bones.RightFoot, footR);
+                  console.log('[APEX rider]', ac.id, 'hand-to-grip L/R (m):', dL.toFixed(3), dR.toFixed(3), 'grips', gripL.toArray(), gripR.toArray());
+                } else {
+                  /* רוכבת גיבוי מקופסאות: זרועות/רגליים מכוונות לגריפים/משטח */
+                  exteriorCarMesh.updateMatrixWorld(true);
+                  const toLocal = v => rider.worldToLocal(exteriorCarMesh.localToWorld(v.clone()));
+                  const limb = (name, from, to, baseLen) => {
+                    const o = rider.getObjectByName(name); if (!o) return;
+                    const dir = to.clone().sub(from), len = dir.length();
+                    o.position.copy(from).add(to).multiplyScalar(0.5);
+                    o.scale.set(1, len / baseLen, 1);
+                    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+                  };
+                  limb('rArmL', new THREE.Vector3(-0.22, 1.32, -0.02), toLocal(gripL), 0.72);
+                  limb('rArmR', new THREE.Vector3(0.22, 1.32, -0.02), toLocal(gripR), 0.72);
+                  limb('rLegL', new THREE.Vector3(-0.13, 0.85, 0), toLocal(footL), 0.66);
+                  limb('rLegR', new THREE.Vector3(0.13, 0.85, 0), toLocal(footR), 0.66);
+                  const sL = rider.getObjectByName('rShoeL'), sR = rider.getObjectByName('rShoeR');
+                  if (sL) sL.position.copy(toLocal(footL));
+                  if (sR) sR.position.copy(toLocal(footR));
+                  const torso = rider.getObjectByName('rTorso');
+                  if (torso) torso.rotation.x = -cfg.lean;
+                }
+                window.__apexRiderPosedFor = ac.id + '|' + (m ? 'glb' : 'box');
+              };
+              if (window.__apexRider) {
+                window.__apexRider.visible = !!isBike;
+                if (isBike && window.__apexRiderPosedFor !== ac.id + '|' + (window.__apexRiderModelMesh ? 'glb' : 'box')) window.__apexPoseRider();
+              }
             })();
             let any = false;
             Object.keys(window.__apexCarModels).forEach(k => {
@@ -3324,7 +3407,7 @@
               const cur = window.__apexCarModels[want];
               if (cur) { const sc = (APEX_MODEL_DEFS[want] && APEX_MODEL_DEFS[want].scale) || 1; cur.scale.set(sc, sc * squash, sc); }
               const shopPaint2 = { skin_gold:'#f59e0b', skin_neon:'#a855f7', spray_fire:'#dc2626', spray_graffiti:'#06b6d4', spray_camo:'#4d7c0f' }[(typeof saveData !== 'undefined' && saveData.shopEquipped) || ''];
-              window.__apexCarBodyMats.forEach(m => { try { m.color.set(shopPaint2 || (typeof saveData !== 'undefined' && saveData.carColor) || getActiveSkin().hood); } catch (e) {} });
+              window.__apexCarBodyMats.forEach(m => { try { m.color.set(((typeof saveData !== 'undefined' && saveData.paintOverride && saveData.carColor) ? saveData.carColor : (shopPaint2 || (typeof saveData !== 'undefined' && saveData.carColor))) || getActiveSkin().hood); } catch (e) {} });
             }
           };
           try {
@@ -3912,9 +3995,9 @@
           } catch (e) {}
         })();
         const shopPaint = { skin_gold:'#f59e0b', skin_neon:'#a855f7', spray_fire:'#dc2626', spray_graffiti:'#06b6d4', spray_camo:'#4d7c0f' }[saveData.shopEquipped];
-        matHood.color.set(shopPaint || saveData.carColor || skin.hood);
+        matHood.color.set((saveData.paintOverride && saveData.carColor ? saveData.carColor : (shopPaint || saveData.carColor)) || skin.hood);
         matTrim.color.set(skin.trim);
-        if (extBodyMat) extBodyMat.color.set(shopPaint || saveData.carColor || skin.hood);
+        if (extBodyMat) extBodyMat.color.set((saveData.paintOverride && saveData.carColor ? saveData.carColor : (shopPaint || saveData.carColor)) || skin.hood);
         if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
         if (extTrimMat) extTrimMat.color.set(skin.trim);
         if (exteriorCarMesh) {
@@ -3980,7 +4063,7 @@
         bpTiersGrid.querySelectorAll('[data-equip-skin]').forEach(btn => {
           btn.addEventListener('click', () => {
             sound.init();
-            saveData.equippedSkin = btn.dataset.equipSkin; delete saveData.carColor; if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
+            saveData.equippedSkin = btn.dataset.equipSkin; delete saveData.carColor; saveData.paintOverride = false; if (window.__apexRefreshCarModel) window.__apexRefreshCarModel();
             persistSave();
             syncMenuUI();
             renderBattlePassModal();
