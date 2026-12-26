@@ -9146,7 +9146,7 @@ function buildCity(){
  for(var j=0;j<tCount;j++){
   var tc=makeCar(['#3b82f6','#e5e7eb','#22c55e','#f59e0b','#a855f7','#ef4444','#14b8a6'][j%7],null,null,'traffic',j);
   scene.add(tc);
-  var driver=makePerson(30+j);driver.g.visible=false;scene.add(driver.g);
+  var driver=makePerson(30+j);driver.g.visible=false;scene.add(driver.g);driver.bubble=makeBubble(driver.g,2.45);
   traffic.push({g:tc,vertical:j%2===0,line:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),baseLine:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),pos:-220+j*55,dir:j%4<2?1:-1,speed:9+j,baseSpeed:9+j,curSpeed:9+j,state:'drive',waitT:0,honkT:0,exitT:0,getsOut:j%2===0,driver:driver,bubble:makeBubble(tc,3.1),laneOff:0});
  }
  myCar=makeCar(myColor(),null,myCarId(),'player',1);scene.add(myCar);
@@ -9199,6 +9199,137 @@ function honkSound(dist){
   [370,466].forEach(function(f){var o=owAudio.createOscillator();o.type='square';o.frequency.value=f;o.connect(g);o.start(t0);o.stop(t0+0.44);});
  }catch(e){}
 }
+
+/* Cartoon run-over: fast hit -> tumble + stars + shout, lies a few seconds,
+   gets up and limps/runs away. Slow contact just pushes aside. No gore. */
+var owHitCount=0,owHitScore=0,owHitFxT=null;
+var OW_HIT_SHOUTS=['איי!','וואו וואו!','הרגל שלי!','מי נתן לך רישיון?!','אני בסדר... בערך'];
+function owHitHud(fx){
+ var el=window.__owHitsEl;
+ if(el)el.textContent='פגיעות: '+owHitCount+' · נקודות: '+owHitScore;
+ var f=window.__owHitFxEl;
+ if(f&&fx){f.textContent=fx;f.style.opacity='1';
+  clearTimeout(owHitFxT);owHitFxT=setTimeout(function(){f.style.opacity='0'},1100);}
+}
+function owBoing(){
+ try{
+  owAudio=owAudio||new (window.AudioContext||window.webkitAudioContext)();
+  if(owAudio.state==='suspended')owAudio.resume();
+  var t0=owAudio.currentTime,o=owAudio.createOscillator(),g=owAudio.createGain();
+  o.type='sine';o.frequency.setValueAtTime(420,t0);
+  o.frequency.exponentialRampToValueAtTime(90,t0+0.28);
+  g.gain.setValueAtTime(0.16,t0);g.gain.exponentialRampToValueAtTime(0.001,t0+0.32);
+  o.connect(g);g.connect(owAudio.destination);o.start(t0);o.stop(t0+0.34);
+ }catch(e){}
+}
+function owEnsureStars(p){
+ if(p.stars)return p.stars;
+ var cv=document.createElement('canvas');cv.width=256;cv.height=96;
+ var c=cv.getContext('2d');
+ function star(cx,cy,r){c.beginPath();
+  for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.45:r;
+   var x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr;
+   if(i===0)c.moveTo(x,y);else c.lineTo(x,y);}
+  c.closePath();c.fillStyle='#fde047';c.fill();
+  c.strokeStyle='#b45309';c.lineWidth=3;c.stroke();}
+ star(48,48,30);star(128,34,36);star(208,48,30);
+ var sp=new THREE.Sprite(new THREE.SpriteMaterial(
+  {map:new THREE.CanvasTexture(cv),transparent:true,depthTest:false}));
+ sp.scale.set(2.2,0.82,1);sp.position.y=2.15;sp.visible=false;p.g.add(sp);
+ p.stars=sp;return sp;
+}
+function owHitTarget(p){return p.glb||p.body;}
+function owStartHit(p,x,z){
+ var sp=Math.abs(me.speed);
+ var fx=-Math.sin(me.heading)*Math.sign(me.speed||1);
+ var fz=-Math.cos(me.heading)*Math.sign(me.speed||1);
+ var side=(x-me.x)*Math.cos(me.heading)-(z-me.z)*Math.sin(me.heading);
+ var sx=Math.cos(me.heading)*(side>=0?1:-1),sz=-Math.sin(me.heading)*(side>=0?1:-1);
+ p.hit={phase:'fly',t:0,x:x,z:z,y:0,
+  vx:fx*Math.min(11,sp*0.55)+sx*2.2,
+  vz:fz*Math.min(11,sp*0.55)+sz*2.2,
+  vy:3.2+Math.min(4,sp*0.14),spin:5+Math.min(6,sp*0.25),
+  dirX:fx*0.7+sx*0.7,dirZ:fz*0.7+sz*0.7,bounced:false};
+ var dl=Math.sqrt(p.hit.dirX*p.hit.dirX+p.hit.dirZ*p.hit.dirZ)||1;
+ p.hit.dirX/=dl;p.hit.dirZ/=dl;
+ owEnsureStars(p).visible=true;
+ owHitCount++;owHitScore+=100;owHitHud('בום! +100');
+ owBoing();
+ if(p.bubble)p.bubble.say(OW_HIT_SHOUTS[Math.floor(Math.random()*OW_HIT_SHOUTS.length)],2.2);
+}
+function owCheckHit(p,x,z){
+ if(p.hit||me.y>1.6)return false;
+ var dx=x-me.x,dz=z-me.z,d=Math.sqrt(dx*dx+dz*dz);
+ var sp=Math.abs(me.speed);
+ if(sp>=7&&d<2.1){owStartHit(p,x,z);return true;}
+ if(sp>=1.2&&sp<7&&d<1.9){
+  /* slow push aside + stumble, no fall */
+  var push=(1.9-d)*0.55+0.12;
+  var nx=d>0.01?dx/d:1,nz=d>0.01?dz/d:0;
+  p.pushX=(p.pushX||0)+nx*push;p.pushZ=(p.pushZ||0)+nz*push;
+  p.stumbleT=0.7;
+  if((p.pushCd||0)<=0){p.pushCd=2.5;owHitScore+=10;owHitHud('דחיפה +10');
+   if(p.bubble)p.bubble.say('היי, בעדינות!',1.4);}
+  return false;
+ }
+ return false;
+}
+/* returns true while hit animation owns the person */
+function owStepHit(p,dt,now){
+ if(!p.hit)return false;
+ var h=p.hit,tgt=owHitTarget(p);h.t+=dt;
+ if(p.bubble)p.bubble.step(dt);
+ if(h.phase==='fly'){
+  h.vy-=22*dt;h.y+=h.vy*dt;h.x+=h.vx*dt;h.z+=h.vz*dt;
+  h.vx*=Math.max(0,1-dt*2.2);h.vz*=Math.max(0,1-dt*2.2);
+  if(h.y<=0){h.y=0;
+   if(!h.bounced&&h.vy<-3){h.bounced=true;h.vy=2.2;}
+   else{h.phase='down';h.t=0;}}
+  tgt.rotation.x=Math.min(Math.PI/2,h.t*h.spin);
+  p.aL.rotation.z=2.7+Math.sin(now*18)*0.6;
+  p.aR.rotation.z=-2.7-Math.sin(now*18)*0.6;
+  p.lL.rotation.x=Math.sin(now*15)*0.8;p.lR.rotation.x=-Math.sin(now*15)*0.8;
+ }else if(h.phase==='down'){
+  tgt.rotation.x=Math.PI/2;tgt.position.y=0.28;
+  p.aL.rotation.z=0.7;p.aR.rotation.z=-0.7;
+  p.lL.rotation.x=0.25;p.lR.rotation.x=-0.15;
+  if(p.stars){p.stars.position.x=Math.sin(now*4.5)*0.45;
+   p.stars.position.y=1.15+Math.sin(now*6)*0.08;}
+  if(h.t>2.4){h.phase='getup';h.t=0;
+   if(p.bubble)p.bubble.say('אני בסדר... בערך',1.6);}
+ }else if(h.phase==='getup'){
+  var f=Math.min(1,h.t/0.85),e=f*f*(3-2*f);
+  tgt.rotation.x=(Math.PI/2)*(1-e);tgt.position.y=0.28*(1-e);
+  p.aL.rotation.z=0.7+(0.09-0.7)*e;p.aR.rotation.z=-0.7+(-0.09+0.7)*e;
+  if(p.stars&&f>0.5)p.stars.visible=false;
+  if(f>=1){h.phase='limp';h.t=0;tgt.rotation.x=0;tgt.position.y=0;
+   if(p.stars)p.stars.visible=false;}
+ }else if(h.phase==='limp'){
+  var ls=3.1;
+  h.x+=h.dirX*ls*dt;h.z+=h.dirZ*ls*dt;
+  p.g.rotation.y=Math.atan2(-h.dirX,-h.dirZ);
+  p.gait=(p.gait||0)+dt*7.5;
+  var s=Math.sin(p.gait);
+  p.lL.rotation.x=s*0.65;p.lR.rotation.x=-s*0.22; /* one stiff leg = limp */
+  if(p.kL){p.kL.rotation.x=-Math.max(0,Math.sin(p.gait-0.7))*0.9;p.kR.rotation.x=-0.08;}
+  p.aL.rotation.x=-s*0.7;p.aR.rotation.x=s*0.35;
+  p.aL.rotation.z=0.35;p.aR.rotation.z=-0.35;
+  if(p.body&&!p.glb){p.body.position.y=Math.abs(Math.sin(p.gait))*0.07;
+   p.body.rotation.z=s*0.11;p.body.rotation.x=0.12;}
+  if(h.t>2.6){
+   p.hit=null;
+   tgt.rotation.x=0;tgt.position.y=0;
+   if(p.body){p.body.rotation.z=0;p.body.rotation.x=0;p.body.position.y=0;}
+   p.aL.rotation.z=0.09;p.aR.rotation.z=-0.09;
+   p.pushX=0;p.pushZ=0;
+   return false;
+  }
+ }
+ p.g.position.set(h.x,h.y,h.z);
+ if(p.mixer&&h.phase==='limp')p.mixer.update(dt*1.4);
+ return true;
+}
+
 var OW_SHOUTS=['זוז כבר!','מה אתה עושה?!','חסמת את הכביש!','נו, סע!','אין לי כל היום!'];
 var OW_PED=['היי! תיזהר!','וואו!','כמעט דרסת אותי!','תסתכל לאן אתה נוסע!'];
 /* pure block test (also used by QA): ahead distance if player in my lane */
@@ -9243,7 +9374,21 @@ function step(dt){
  // people
  var now=performance.now()/1000;
  people.forEach(function(p){
-  var bx=p.vertical?p.line:p.pos,bz=p.vertical?p.pos:p.line;
+  if(p.hit){
+   var wasHit=owStepHit(p,dt,now);
+   if(!wasHit){ /* resume walking from where they limped to */
+    if(p.vertical){p.pos=Math.max(-235,Math.min(235,p.g.position.z));p.line=p.line;}
+    else p.pos=Math.max(-235,Math.min(235,p.g.position.x));
+    p.sideOff=0;p.reactT=0;
+   }
+   return;
+  }
+  var bx=(p.vertical?p.line:p.pos)+(p.pushX||0),bz=(p.vertical?p.pos:p.line)+(p.pushZ||0);
+  p.pushCd=Math.max(0,(p.pushCd||0)-dt);
+  p.stumbleT=Math.max(0,(p.stumbleT||0)-dt);
+  if(p.stumbleT<=0){p.pushX=(p.pushX||0)*Math.max(0,1-dt*1.2);
+   p.pushZ=(p.pushZ||0)*Math.max(0,1-dt*1.2);}
+  if(owCheckHit(p,bx,bz)){owStepHit(p,0.001,now);return;}
   var bdx=bx-me.x,bdz=bz-me.z,bd=Math.sqrt(bdx*bdx+bdz*bdz);
   p.shoutCd=Math.max(0,(p.shoutCd||0)-dt);
   /* react: fast car close -> jump aside + shout + run; slow close -> step aside */
@@ -9256,11 +9401,11 @@ function step(dt){
   if(p.reactT<=0)p.sideOff*=Math.max(0,1-dt*1.5);
   var runMul=p.reactT>0?3.2:1;
   p.pos+=p.dir*p.speed*runMul*dt;if(p.pos>235)p.pos=-235;if(p.pos<-235)p.pos=235;
-  var x=p.vertical?p.line+p.sideOff:p.pos,z=p.vertical?p.pos:p.line+p.sideOff;
+  var x=(p.vertical?p.line+p.sideOff:p.pos)+(p.pushX||0),z=(p.vertical?p.pos:p.line+p.sideOff)+(p.pushZ||0);
   var jumpY=p.jumpT>0?Math.sin((0.45-p.jumpT)/0.45*Math.PI)*0.55:0;
   p.g.position.set(x,jumpY,z);
   p.bubble.step(dt);
-  if(p.reactT>0){p.aL.rotation.z=2.4;p.aR.rotation.z=-2.4;}
+  if(p.reactT>0||p.stumbleT>0){p.aL.rotation.z=2.4;p.aR.rotation.z=-2.4;}
   p.g.rotation.y=p.vertical?(p.dir>0?Math.PI:0):(p.dir>0?-Math.PI/2:Math.PI/2);
   /* natural gait: stride freq from speed, opposite arm swing, knee bend in
      swing phase, ankle roll, hip sway/yaw, double-bob, slight forward lean */
@@ -9283,6 +9428,24 @@ function step(dt){
   if(p.mixer)p.mixer.update(dt);
  });
  traffic.forEach(function(t){
+  if(t.driver.hit){
+   t.curSpeed=0;t.bubble.step(dt);
+   var dWas=owStepHit(t.driver,dt,now);
+   if(!dWas)t.state='return'; /* get back in the car */
+   var cx0=t.vertical?t.line:t.pos,cz0=t.vertical?t.pos:t.line;
+   t.g.position.set(cx0,0,cz0);
+   t.g.rotation.y=t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2);
+   return;
+  }
+  if(t.driver.g.visible&&(t.state==='out'||t.state==='return')){if(t.driver.bubble)t.driver.bubble.step(dt);
+   t.driver.pushCd=Math.max(0,(t.driver.pushCd||0)-dt);
+   if(owCheckHit(t.driver,t.driver.g.position.x,t.driver.g.position.z)){
+    owStepHit(t.driver,0.001,now);return;}
+   if(t.driver.pushX||t.driver.pushZ){
+    t.driver.g.position.x+=(t.driver.pushX||0)*dt*3;
+    t.driver.g.position.z+=(t.driver.pushZ||0)*dt*3;
+    t.driver.pushX*=Math.max(0,1-dt*2);t.driver.pushZ*=Math.max(0,1-dt*2);}
+  }
   var ahead=owBlockAhead(t.vertical,t.line,t.pos,t.dir,me.x,me.z);
   var blocked=ahead>0&&Math.abs(me.speed)<7;
   t.bubble.step(dt);
@@ -9449,6 +9612,8 @@ function open(){
  overlay.style.cssText='position:fixed;inset:0;z-index:80;background:#87c5e8;direction:rtl;font-family:Arial,sans-serif';
  overlay.innerHTML=
   '<div style="position:absolute;top:12px;right:12px;z-index:2;background:rgba(0,0,0,.62);color:#fff;padding:10px 14px;border-radius:14px;font-weight:900">עולם פתוח — עיר לכולם<div id="owOnline" style="font-size:13px;color:#7dd3fc;margin-top:3px">מתחבר...</div><div id="owSync" style="font-size:12px;color:#fbbf24;margin-top:2px">בודק נראות...</div><div style="font-size:12px;color:#d4d4d8;margin-top:3px">WASD / חצים · R איפוס · ESC לובי</div></div>'+
+  '<div id="owHits" style="position:absolute;top:12px;left:200px;z-index:2;background:rgba(0,0,0,.62);color:#fde68a;padding:9px 14px;border-radius:14px;font-weight:900">פגיעות: 0 · נקודות: 0</div>'+
+  '<div id="owHitFx" style="position:absolute;top:22%;left:50%;transform:translateX(-50%) rotate(-4deg);z-index:3;color:#fde047;font-size:44px;font-weight:900;text-shadow:3px 3px 0 #b45309;opacity:0;pointer-events:none;transition:opacity .25s"></div>'+
   '<div id="owSpeed" style="position:absolute;bottom:16px;left:16px;z-index:2;background:rgba(0,0,0,.62);color:#e6ff00;padding:9px 14px;border-radius:14px;font-weight:900;font-size:20px">0 קמ״ש</div>'+
   '<canvas id="owMini" width="180" height="180" style="position:absolute;top:12px;left:12px;width:180px;height:180px;max-width:180px;max-height:180px;z-index:2;pointer-events:none;border-radius:14px;border:2px solid rgba(255,255,255,.5)"></canvas>'+
   '<button id="owExit" style="position:absolute;bottom:16px;right:16px;z-index:3;background:#ef4444;color:#fff;border:0;padding:13px 20px;border-radius:14px;font-weight:900;font-size:16px;cursor:pointer">חזרה ללובי</button>'+
@@ -9457,7 +9622,7 @@ function open(){
   ['left:◀','gas:גז','brake:ברקס','right:▶'].map(function(s){var p=s.split(':');
    return '<button data-ow-touch="'+p[0]+'" style="background:rgba(0,0,0,.55);color:#fff;border:2px solid rgba(255,255,255,.45);padding:14px 18px;border-radius:16px;font-weight:900;touch-action:none">'+p[1]+'</button>'}).join('')+'</div>';
  document.body.appendChild(overlay);
- onlineEl=overlay.querySelector('#owOnline');speedEl=overlay.querySelector('#owSpeed');mini=overlay.querySelector('#owMini');syncEl=overlay.querySelector('#owSync');
+ onlineEl=overlay.querySelector('#owOnline');window.__owHitsEl=overlay.querySelector('#owHits');window.__owHitFxEl=overlay.querySelector('#owHitFx');if(typeof owHitHud==='function')owHitHud();speedEl=overlay.querySelector('#owSpeed');mini=overlay.querySelector('#owMini');syncEl=overlay.querySelector('#owSync');
  overlay.querySelector('#owExit').onclick=close;
  overlay.querySelector('#owReset').onclick=resetCar;
  overlay.querySelectorAll('[data-ow-touch]').forEach(function(b){
