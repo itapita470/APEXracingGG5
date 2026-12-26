@@ -7133,6 +7133,11 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    if(Date.now()-pendingSend.at>10*60*1000){pendingSend=null;return}
    var l=links.filter(function(x){return otherKey(x)===pendingSend.key})[0];
    if(!l)return;
+   if(!l._server){ /* local optimistic copy only — server has not confirmed yet */
+     if(!pendingSend.resolved&&!/מחכה לאישור מהשרת/.test(lastStatusText))
+       status('שולח בקשה ל־'+pendingSend.name+'... (מחכה לאישור מהשרת)','#fbbf24');
+     return;
+   }
    var name=otherName(l)||pendingSend.name;
    var stuck=/שולח בקשה|בשליחה|נתקע|הבקשה נשלחה/.test(lastStatusText);
    if(l.status==='accepted'){
@@ -7361,6 +7366,10 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
          .onSnapshot(function(snap){
            snap.docs.forEach(function(d){var v=d.data()||{};v.id=d.id;v._coll=coll;
              if(coll==='rooms'&&v.type!=='friendLink')return;
+             var md=d.metadata||{};
+             v._server=!md.fromCache&&!md.hasPendingWrites;
+             var prevL=linksById[coll+'/'+d.id];
+             if(prevL&&prevL._server&&prevL.status===v.status&&prevL.t===v.t)v._server=true;
              if(v.users&&v.users.length===2)linksById[coll+'/'+d.id]=v;else delete linksById[coll+'/'+d.id]});
            links=Object.keys(linksById).map(function(k){return linksById[k]});
            syncPresenceSubs();render();
@@ -7455,8 +7464,11 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
    if(ctrl){opts.signal=ctrl.signal;setTimeout(function(){try{ctrl.abort()}catch(e){}},8000)}
    var res=await fetch(full,opts);
+   console.log('[friends] REST',(opts&&opts.method)||'GET',res.status,url.split('?')[0]);
    if(!res.ok){var txt='';try{txt=await res.text()}catch(e){}
-     var err=new Error('REST '+res.status+' '+String(txt).slice(0,160));err.code='rest-'+res.status;throw err}
+     var detail=String(txt).slice(0,160);
+     try{var ej=JSON.parse(txt);if(ej&&ej.error)detail=(ej.error.status||'')+' '+(ej.error.message||detail)}catch(e){}
+     var err=new Error('REST '+res.status+' '+detail);err.code='rest-'+res.status;err.restStatus=res.status;throw err}
    try{return await res.json()}catch(e){return{}}
  }
  async function restPatchDoc(coll,docId,payload){
@@ -7469,17 +7481,53 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    console.log('[friends] REST DELETE',coll,docId);
    return await restFetch(restBase()+'/'+coll+'/'+encodeURIComponent(docId),{method:'DELETE'});
  }
- /* Race SDK write vs REST write; first success wins, both failing rejects. */
- function raceWrite(sdkFn,restFn,label){
+ /* Success ONLY on server confirmation: REST ok, or SDK link seen in a
+    server snapshot (_server, metadata.fromCache=false). An SDK promise
+    resolving / a local optimistic snapshot is NOT success. */
+ function waitForServerLink(coll,docId,predicate,ms){
    return new Promise(function(resolve,reject){
-     var done=false,fails=0,lastErr=null;
-     function ok(via){if(!done){done=true;console.log('[friends] write ok via',via,label);resolve(via)}}
-     function bad(via,e){console.log('[friends] write failed via',via,label,e);
-       lastErr=e;if(++fails>=2&&!done){done=true;reject(lastErr)}}
-     try{Promise.resolve(sdkFn()).then(function(){ok('sdk')},function(e){bad('sdk',e)})}
-     catch(e){bad('sdk',e)}
-     try{Promise.resolve(restFn()).then(function(){ok('rest')},function(e){bad('rest',e)})}
-     catch(e){bad('rest',e)}
+     var t0=Date.now();
+     (function check(){
+       var l=linksById[coll+'/'+docId];
+       if(l&&l._server&&(!predicate||predicate(l))){resolve('sdk-server');return}
+       if(Date.now()-t0>(ms||14000)){var e=new Error('no-server-confirm');e.code='no-server-confirm';reject(e);return}
+       setTimeout(check,250);
+     })();
+   });
+ }
+ function raceWrite(sdkFn,restFn,label,opts){
+   opts=opts||{};
+   return new Promise(function(resolve,reject){
+     var done=false,restErr=null,sdkErr=null,confirmErr=null;
+     function ok(via){if(!done){done=true;console.log('[friends] write server-confirmed via',via,label);resolve(via)}}
+     function maybeReject(){
+       if(done)return;
+       /* reject only when REST failed AND server-confirm path is dead/failed */
+       if(restErr&&(confirmErr||!opts.confirm)){
+         done=true;var e=restErr;e.sdkError=sdkErr;reject(e);
+       }
+     }
+     try{Promise.resolve(sdkFn()).then(function(){
+       console.log('[friends] SDK write resolved (local ack only, waiting for server)',label);
+       if(!opts.confirm)ok('sdk');
+     },function(e){sdkErr=e;console.log('[friends] write failed via sdk',label,e);maybeReject()})}
+     catch(e){sdkErr=e;maybeReject()}
+     try{Promise.resolve(restFn()).then(function(){ok('rest')},function(e){
+       restErr=e;console.log('[friends] write failed via rest',label,e&&e.code,e&&e.message);
+       if(opts.onRestError)try{opts.onRestError(e)}catch(_){}
+       maybeReject();
+     })}catch(e){restErr=e;maybeReject()}
+     if(opts.confirm){
+       try{Promise.resolve(opts.confirm()).then(function(){ok('sdk-server')},function(e){
+         confirmErr=e;console.log('[friends] no server snapshot confirm',label,e&&e.code);maybeReject();
+       })}catch(e){confirmErr=e;maybeReject()}
+     }
+     setTimeout(function(){
+       if(done)return;done=true;
+       var e=restErr||new Error('timeout:כתיבת בקשה');
+       if(!restErr)e.code='timeout';
+       e.step='כתיבת בקשה';e.restError=restErr;e.sdkError=sdkErr;reject(e);
+     },opts.timeoutMs||15000);
    });
  }
  var lastRestPoll=0,restPollBusy=false;
@@ -7497,9 +7545,10 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        if(!r.document||!r.document.fields)return;
        var v={};Object.keys(r.document.fields).forEach(function(k){v[k]=fromRestValue(r.document.fields[k])});
        if(v.type!=='friendLink'||!v.users||v.users.length!==2)return;
-       v.id=String(r.document.name||'').split('/').pop();v._coll='rooms';
+       v.id=String(r.document.name||'').split('/').pop();v._coll='rooms';v._server=true;
        var prev=linksById['rooms/'+v.id];
-       if(!prev||prev.status!==v.status||prev.t!==v.t){linksById['rooms/'+v.id]=v;changed=true}
+       if(prev&&(prev.t||0)>(v.t||0))return; /* newer local state wins */
+       if(!prev||prev.status!==v.status||prev.t!==v.t||!prev._server){linksById['rooms/'+v.id]=v;changed=true}
      });
      if(changed){links=Object.keys(linksById).map(function(k){return linksById[k]});
        syncPresenceSubs();render();console.log('[friends] REST poll updated links',links.length)}
@@ -7514,7 +7563,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    var toKey=normKey(raw);
    if(toKey===myKey){status('אי אפשר להוסיף את עצמך 😅','#fbbf24');return}
    if(!db()){status('השרת עוד נטען, נסה שוב בעוד רגע','#fbbf24');return}
-   var existing=links.filter(function(l){return otherKey(l)===toKey})[0];
+   var existing=links.filter(function(l){return otherKey(l)===toKey&&l._server})[0];
    if(existing){
      if(existing.status==='accepted')status('אתם כבר חברים ✅','#4ade80');
      else if(normKey(existing.from)===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
@@ -7552,10 +7601,15 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      step='כתיבת בקשה';
      var wrote=false;
      status('שולח בקשה... (כתיבת בקשה)');
-     await withTimeout(raceWrite(
+     await raceWrite(
        function(){return ref.set(payload,{merge:true})},
        function(){return restPatchDoc('rooms',docId,payload)},
-       docId),15000,'כתיבת בקשה');
+       docId,{timeoutMs:15000,
+         confirm:function(){return waitForServerLink('rooms',docId,function(l){return l.status==='pending'||l.status==='accepted'},14000)},
+         onRestError:function(e){
+           if(pendingSend)pendingSend.restError=e;
+           status('השרת לא אישר את הבקשה ('+(e.code||'rest')+': '+(e.message||e)+') — מחכה לאישור מהשרת...','#f87171');
+         }});
      wrote=true;
      if(wrote){
        /* raceWrite resolves on first success (SDK or REST), even if the other hangs */
@@ -7572,10 +7626,14 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      if(pendingSend&&pendingSend.resolved)return;
      if(!pendingSend)return;
      var where=(e&&e.step)||step;
-     if(e&&e.code==='timeout')
-       status('נתקע בשלב "'+where+'" ⏳ בדוק אינטרנט ונסה שוב','#f87171');
+     var restE=(e&&e.restError)||(pendingSend&&pendingSend.restError)||(e&&String(e.code||'').indexOf('rest-')===0?e:null);
+     if(restE)
+       status('הבקשה לא נשלחה — השרת דחה ('+(restE.code||'rest')+': '+(restE.message||restE)+') ❌ נסה שוב','#f87171');
+     else if(e&&e.code==='timeout')
+       status('נתקע בשלב "'+where+'" ⏳ הבקשה לא אושרה מהשרת, נסה שוב','#f87171');
      else
        status('לא הצליח לשלוח בשלב "'+where+'": '+(e.code||e.message||e),'#f87171');
+     pendingSend=null;
    }
  }
  function ensurePartyCode(cb){
@@ -7621,9 +7679,12 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      var names=(link&&link.names)||{};names[myKey]=myName;
      var upd={status:'accepted',names:names,t:Date.now()};
      raceWrite(function(){return ref.update(upd)},
-               function(){return restPatchDoc(coll,id,upd)},id)
+               function(){return restPatchDoc(coll,id,upd)},id,
+               {timeoutMs:15000,
+                confirm:function(){return waitForServerLink(coll,id,function(l){return l.status==='accepted'},14000)},
+                onRestError:function(e){status('השרת לא אישר ('+(e.code||'rest')+': '+(e.message||e)+') — מחכה לאישור...','#f87171')}})
        .then(function(){status('עכשיו אתם חברים 🎉','#4ade80');pollLinksRest()})
-       .catch(function(e){status('לא הצליח לאשר: '+(e.code||e.message||e),'#f87171')});
+       .catch(function(e){status('לא הצליח לאשר: '+((e.restError&&e.restError.message)||e.message||e.code||e),'#f87171')});
    }else if(act==='decline'||act==='cancel'||act==='remove'){
      raceWrite(function(){return ref.delete()},
                function(){return restDeleteDoc(coll,id)},id)
