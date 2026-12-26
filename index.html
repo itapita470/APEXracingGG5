@@ -361,6 +361,17 @@
       #lobbyPanel { grid-template-columns: minmax(0,1fr) 220px !important; }
       #lobbySide { grid-column: 1 / -1 !important; width: auto !important; }
     }
+    /* פאנל בדיוק ברוחב התוכן — בלי רווח ריק בצדדים */
+    #lobbyPanel { width: min(96vw, 1015px) !important; max-width: 1015px !important; grid-template-columns: 495px 220px 260px !important; column-gap: 10px !important; justify-content: space-between !important; }
+    #lobbyBottomGrid { width: min(96vw, 1015px) !important; max-width: 1015px !important; }
+    #lobbyBottomGrid > button { min-height: 62px !important; height: 62px; }
+    #lobbyBottomGrid #btnStartGame { font-size: inherit !important; }
+    @media (max-width: 1020px) {
+      #lobbyPanel { grid-template-columns: minmax(0,495px) 220px minmax(0,260px) !important; }
+    }
+    @media (max-width: 820px) {
+      #lobbyPanel { grid-template-columns: minmax(0,1fr) 220px !important; }
+    }
   </style>
 </head>
 <body class="relative">
@@ -512,6 +523,7 @@
       </div>
       <div id="hudFuelRealPill" class="px-2 py-0.5 bg-zinc-950/90 border border-amber-500/50 text-[10px] font-mono-tech font-bold text-amber-300">⛽ 100%</div>
       <div id="hudZonePill" class="hidden px-2.5 py-0.5 bg-orange-600/90 text-white text-[10px] font-black animate-pulse">🚧 עבודות בכביש: מקסימום 40 קמ״ש</div>
+      <div id="hudRoadCurvePill" class="hidden px-2.5 py-0.5 bg-blue-600/90 text-white text-[10px] font-black"></div>
       <div id="hudGasStationPill" class="hidden px-2.5 py-0.5 bg-emerald-600/90 text-white text-[10px] font-black">⛽ תחנת דלק לפניך (רד לשול הימני לתדלוק)</div>
     </div>
 
@@ -744,12 +756,9 @@
           <span class="text-[11px]">מוסך רכבים</span>
         </button>
 
-        <button id="btnStartGame" class="btn-race py-3 sm:py-3.5 cut-corner bg-[#ff4d00] hover:bg-[#ff5e1a] text-zinc-950 font-black text-lg sm:text-2xl tracking-tight border-b-4 border-[#992e00] flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(255,77,0,0.4)]">
-          <span>צא לכביש</span>
-          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square">
-            <line x1="19" y1="12" x2="5" y2="12"/>
-            <polyline points="12 19 5 12 12 5"/>
-          </svg>
+        <button id="btnStartGame" class="btn-race py-2.5 sm:py-3 cut-corner-sm bg-[#ff4d00] hover:bg-[#ff5e1a] text-zinc-950 font-black flex flex-col items-center justify-center border-b-4 border-[#992e00]">
+          <svg class="bottom-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 21 9 3M19 21 15 3M12 18v-3m0-3V9m0-3V3"/></svg><span class="font-mono-tech text-xs sm:text-sm tracking-wider">צא לכביש</span>
+          <span class="text-[11px]">התחל נהיגה</span>
         </button>
 
         <button id="btnOpenShop" class="btn-race py-2.5 sm:py-3 cut-corner-sm bg-pink-500 text-white font-black flex flex-col items-center justify-center border-b-4 border-pink-800">
@@ -2581,7 +2590,7 @@
         state.drivingIdleTimer = 0;
 
         const p = state.player;
-        const playerCurrentLane = Math.max(0, Math.min(NUM_LANES - 1, Math.round((p.x + ROAD_WIDTH * 0.5) / LANE_WIDTH - 0.5)));
+        const playerCurrentLane = Math.max(0, Math.min(NUM_LANES - 1, Math.round(((p.x - roadCenterAt(state.distance)) + ROAD_WIDTH * 0.5) / LANE_WIDTH - 0.5)));
 
         for (const t of state.traffic) {
           const inSameLane = t.lane === playerCurrentLane || t.targetLane === playerCurrentLane || Math.abs(t.x - p.x) < 2.3;
@@ -2736,6 +2745,50 @@
         return -ROAD_WIDTH * 0.5 + (lane + 0.5) * LANE_WIDTH;
       }
 
+      /* ===== ריאליסטי: פניות וכיכרות =====
+         מרכז הכביש זז הצידה לאורך המרחק (מחזור 2600מ׳): ישר, פנייה ימינה,
+         פנייה שמאלה, חזרה למרכז, כיכר ב־2150מ׳, יציאה ישרה. בארקייד הכול 0. */
+      const ROAD_CYCLE = 2600;
+      const ROUNDABOUT_AT = 2150;
+      const ROUNDABOUT_R = 3.4;
+      const ROAD_SEGMENTS = [
+        [0, 300, 0, 0], [300, 650, 0, 12], [650, 900, 12, 12],
+        [900, 1250, 12, -10], [1250, 1500, -10, -10], [1500, 1800, -10, 0],
+        [1800, ROAD_CYCLE, 0, 0]
+      ];
+      function roadCurveEnabled() { return typeof saveData !== 'undefined' && saveData.gameMode === 'REALISTIC'; }
+      function roadCenterAt(dist) {
+        if (!roadCurveEnabled()) return 0;
+        const m = ((dist % ROAD_CYCLE) + ROAD_CYCLE) % ROAD_CYCLE;
+        for (const seg of ROAD_SEGMENTS) {
+          if (m >= seg[0] && m <= seg[1]) {
+            const t = (m - seg[0]) / Math.max(1, seg[1] - seg[0]);
+            const smooth = t * t * (3 - 2 * t);
+            return seg[2] + (seg[3] - seg[2]) * smooth;
+          }
+        }
+        return 0;
+      }
+      function roadSlopeAt(dist) { return (roadCenterAt(dist + 3) - roadCenterAt(dist - 3)) / 6; }
+      function roadCurveAccelAt(dist) { return (roadCenterAt(dist + 6) - 2 * roadCenterAt(dist) + roadCenterAt(dist - 6)) / 36; }
+      function roadCenterForZ(z) { return roadCenterAt(state.distance - z); }
+      function roundaboutInfo() {
+        const k = Math.round((state.distance - ROUNDABOUT_AT) / ROAD_CYCLE);
+        const center = k * ROAD_CYCLE + ROUNDABOUT_AT;
+        return { center, z: state.distance - center, ahead: center - state.distance };
+      }
+      function roundaboutAvoidX(relX, worldDist) {
+        if (!roadCurveEnabled()) return 0;
+        let d = (((worldDist - ROUNDABOUT_AT) % ROAD_CYCLE) + ROAD_CYCLE) % ROAD_CYCLE;
+        if (d > ROAD_CYCLE / 2) d -= ROAD_CYCLE;
+        if (Math.abs(d) > 46) return 0;
+        const bump = Math.cos(d / 46 * Math.PI * 0.5);
+        const side = relX >= 0 ? 1 : -1;
+        const desired = Math.abs(relX) < 3 ? 4.55 : 6.1;
+        return side * Math.max(0, desired - Math.abs(relX)) * bump * bump;
+      }
+      window.__apexRoadCurve = { centerAt: roadCenterAt, slopeAt: roadSlopeAt, roundaboutInfo, cycle: ROAD_CYCLE, roundaboutAt: ROUNDABOUT_AT };
+
       const state = {
         screen: 'MENU',
         cameraMode: 'POV',
@@ -2860,6 +2913,7 @@
       let roadChunks = [], poleMeshes = [], sceneryMeshes = [], speedLineMeshes = [];
       let cockpitRig, exteriorCarMesh, hoodMesh, hoodStripeMesh, rpmBarMesh, steeringWheel;
       let policeMesh = null, policeBeaconRed = null, policeBeaconBlue = null;
+      let roundaboutMesh = null;
       let showroomMesh = null;
 
       function checkWebGLAvailable() {
@@ -3353,7 +3407,7 @@
             bulb.position.set(-side * 1.7, 6.7, 0);
             pg.add(bulb);
 
-            pg.position.set(side * (ROAD_WIDTH * 0.5 + 0.7), 0, -Math.floor(i / 2) * 26);
+            pg.position.set(side * (ROAD_WIDTH * 0.5 + 0.7), 0, -Math.floor(i / 2) * 26); pg.userData.baseX = pg.position.x;
             scene.add(pg);
             poleMeshes.push(pg);
           }
@@ -3415,10 +3469,70 @@
                 }
               }
             }
-            bg.position.set(side * (ROAD_WIDTH * 0.5 + 2.4 + (i % 3) * 2.8), 0, -Math.floor(i / 2) * 15);
+            bg.position.set(side * (ROAD_WIDTH * 0.5 + 2.4 + (i % 3) * 2.8), 0, -Math.floor(i / 2) * 15); bg.userData.baseX = bg.position.x;
             scene.add(bg);
             sceneryMeshes.push(bg);
           }
+
+          /* כיכר ריאליסטי: אי מרכזי, טבעת אספלט, שלט כחול וחצים */
+          roundaboutMesh = new THREE.Group();
+          {
+            const disc = new THREE.Mesh(new THREE.CircleGeometry(8.9, 40),
+              new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.85 }));
+            disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03;
+            roundaboutMesh.add(disc);
+            const ringLine = new THREE.Mesh(new THREE.TorusGeometry(7.9, 0.09, 8, 48),
+              new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            ringLine.rotation.x = Math.PI / 2; ringLine.position.y = 0.06;
+            roundaboutMesh.add(ringLine);
+            const island = new THREE.Mesh(new THREE.CylinderGeometry(ROUNDABOUT_R, ROUNDABOUT_R + 0.25, 0.42, 36),
+              new THREE.MeshStandardMaterial({ color: 0x3f7a24, roughness: 0.95 }));
+            island.position.y = 0.21;
+            roundaboutMesh.add(island);
+            const curbRing = new THREE.Mesh(new THREE.TorusGeometry(ROUNDABOUT_R + 0.12, 0.16, 8, 40),
+              new THREE.MeshStandardMaterial({ color: 0xd4d8df, roughness: 0.4 }));
+            curbRing.rotation.x = Math.PI / 2; curbRing.position.y = 0.18;
+            roundaboutMesh.add(curbRing);
+            for (let i = 0; i < 8; i++) {
+              const a = i / 8 * Math.PI * 2;
+              const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 1), leafMats[i % 4]);
+              bush.name = 'roundaboutDetail';
+              bush.position.set(Math.cos(a) * 3.1, 0.62, Math.sin(a) * 3.1);
+              roundaboutMesh.add(bush);
+              const arrow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 1.5),
+                new THREE.MeshBasicMaterial({ color: 0xffffff }));
+              arrow.position.set(Math.cos(a) * 6.2, 0.07, Math.sin(a) * 6.2);
+              arrow.rotation.y = -a;
+              roundaboutMesh.add(arrow);
+            }
+            const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 8), matPole);
+            signPole.position.y = 1.7;
+            roundaboutMesh.add(signPole);
+            const sign = new THREE.Mesh(new THREE.CircleGeometry(0.85, 28),
+              new THREE.MeshBasicMaterial({ color: 0x1455d9, side: THREE.DoubleSide }));
+            sign.position.set(0, 3.1, 0.06);
+            roundaboutMesh.add(sign);
+            for (let i = 0; i < 3; i++) {
+              const a = i / 3 * Math.PI * 2;
+              const arr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.04),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+              arr.position.set(Math.cos(a) * 0.42, 3.1 + Math.sin(a) * 0.42, 0.12);
+              arr.rotation.z = a + Math.PI / 2.6;
+              roundaboutMesh.add(arr);
+            }
+            [-1, 1].forEach(side => {
+              const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 0.1),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+              board.name = 'roundaboutDetail';
+              board.position.set(side * 6.4, 0.85, 10.5);
+              roundaboutMesh.add(board);
+              const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), matPole);
+              bp.position.set(side * 6.4, 0.4, 10.5);
+              roundaboutMesh.add(bp);
+            });
+          }
+          roundaboutMesh.visible = false;
+          scene.add(roundaboutMesh);
 
           const slGeo = new THREE.BoxGeometry(0.025, 0.025, 3.2);
           const slMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 });
@@ -4732,14 +4846,14 @@
           let mesh = null;
           if (useWebGL && scene) {
             mesh = createTrafficCarMesh(type, color);
-            mesh.position.set(getLaneCenterX(lane), 0, zSpawn);
+            mesh.position.set(getLaneCenterX(lane) + roadCenterForZ(zSpawn) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - zSpawn), 0, zSpawn);
             scene.add(mesh);
           }
 
           state.traffic.push({
             lane,
             targetLane: lane,
-            x: getLaneCenterX(lane),
+            x: getLaneCenterX(lane) + roadCenterForZ(zSpawn) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - zSpawn),
             z: zSpawn,
             speed,
             type,
@@ -5050,13 +5164,13 @@
           let mesh = null;
           if (useWebGL && scene) {
             mesh = createTrafficCarMesh('CAR', color);
-            mesh.position.set(getLaneCenterX(lane), 0, z);
+            mesh.position.set(getLaneCenterX(lane) + roadCenterForZ(z) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - z), 0, z);
             scene.add(mesh);
           }
           state.traffic.push({
             lane,
             targetLane: lane,
-            x: getLaneCenterX(lane),
+            x: getLaneCenterX(lane) + roadCenterForZ(z) + roundaboutAvoidX(getLaneCenterX(lane), state.distance - z),
             z,
             speed: 10 + Math.random() * 3.5,
             type: 'CAR',
@@ -5411,6 +5525,11 @@
           const targetVx = steerInput * maxLateralVel;
           const steerResponsiveness = steerInput !== 0 ? 3.2 : 3.0;
           p.vx += (targetVx - p.vx) * Math.min(1, steerResponsiveness * dt);
+          if (isRealistic) {
+            /* כוח צנטריפוגלי בפנייה: הרכב נזרק החוצה, צריך לפנות עם הכביש */
+            const curveAccel = Math.max(-2.6, Math.min(2.6, p.speed * p.speed * roadCurveAccelAt(state.distance)));
+            p.vx -= curveAccel * dt;
+          }
           p.x += p.vx * dt;
 
           // הפעלת סאונד חרקות צמיגים בכל פנייה או בלימה
@@ -5440,10 +5559,12 @@
           p.rollAngle += (targetRoll - p.rollAngle) * Math.min(1, 4.5 * dt);
 
           const nearGasBay = isRealistic && state.gasStations.some(gs => Math.abs(gs.z) < 13);
-          const currentMaxRightX = nearGasBay ? (ROAD_WIDTH * 0.5 + 2.35) : MAX_X;
+          const roadCenter = roadCenterAt(state.distance);
+          const currentMaxRightX = roadCenter + (nearGasBay ? (ROAD_WIDTH * 0.5 + 2.35) : MAX_X);
+          const currentMinX = roadCenter - MAX_X;
 
-          if (p.x < -MAX_X) {
-            p.x = -MAX_X;
+          if (p.x < currentMinX) {
+            p.x = currentMinX;
             p.vx = Math.max(0, p.vx);
             state.shakeTime = 0.08;
             state.shakeIntensity = 0.06;
@@ -5452,6 +5573,21 @@
             p.vx = Math.min(0, p.vx);
             state.shakeTime = 0.08;
             state.shakeIntensity = 0.06;
+          }
+          if (isRealistic) {
+            /* אי הכיכר: אי אפשר לעבור דרכו, נדחפים החוצה ומאטים */
+            const rb = roundaboutInfo();
+            const dx = p.x - roadCenterAt(rb.center);
+            const dz = -rb.z;
+            const distIsland = Math.hypot(dx, dz);
+            const minDist = ROUNDABOUT_R + 0.85;
+            if (distIsland < minDist && distIsland > 0.001) {
+              p.x = roadCenterAt(rb.center) + dx / distIsland * minDist;
+              p.vx += (dx >= 0 ? 1 : -1) * 2.2 * dt * 8;
+              p.speed = Math.max(0, p.speed - 14 * dt);
+              state.shakeTime = 0.12;
+              state.shakeIntensity = 0.18;
+            }
           }
 
           const forwardStep = p.speed * dt;
@@ -5466,7 +5602,7 @@
             }
             updateBlinkerButtonsUI();
 
-            const currentLane = Math.max(0, Math.min(NUM_LANES - 1, Math.round((p.x + ROAD_WIDTH * 0.5) / LANE_WIDTH - 0.5)));
+            const currentLane = Math.max(0, Math.min(NUM_LANES - 1, Math.round(((p.x - roadCenterAt(state.distance)) + ROAD_WIDTH * 0.5) / LANE_WIDTH - 0.5)));
             if (currentLane !== state.playerLane) {
               const movedRight = currentLane > state.playerLane;
               const requiredBlinker = movedRight ? 'RIGHT' : 'LEFT';
@@ -5506,7 +5642,7 @@
             for (let i = state.roadworkCones.length - 1; i >= 0; i--) {
               const cn = state.roadworkCones[i];
               cn.z += forwardStep;
-              if (cn.mesh) cn.mesh.position.z = cn.z;
+              if (cn.mesh) { cn.mesh.position.z = cn.z; cn.mesh.position.x = ROAD_WIDTH * 0.5 - 0.5 + roadCenterForZ(cn.z); }
               if (cn.z > 18) {
                 if (cn.mesh && scene) scene.remove(cn.mesh);
                 state.roadworkCones.splice(i, 1);
@@ -5556,7 +5692,7 @@
             for (let i = state.speedCameras.length - 1; i >= 0; i--) {
               const sc = state.speedCameras[i];
               sc.z += forwardStep;
-              if (sc.mesh) sc.mesh.position.z = sc.z;
+              if (sc.mesh) { sc.mesh.position.z = sc.z; sc.mesh.position.x = ROAD_WIDTH * 0.5 + 0.9 + roadCenterForZ(sc.z); }
               if (!sc.triggered && sc.z >= -2 && sc.z <= 4) {
                 sc.triggered = true;
                 if (speedKmh > activeSpeedLimit + 8) {
@@ -5588,8 +5724,8 @@
             for (let i = state.gasStations.length - 1; i >= 0; i--) {
               const gs = state.gasStations[i];
               gs.z += forwardStep;
-              if (gs.mesh) gs.mesh.position.z = gs.z;
-              const insideSideBay = p.x > ROAD_WIDTH * 0.5 + 0.35;
+              if (gs.mesh) { gs.mesh.position.z = gs.z; gs.mesh.position.x = roadCenterForZ(gs.z); gs.mesh.rotation.y = -Math.atan(roadSlopeAt(state.distance - gs.z)); }
+              const insideSideBay = p.x > roadCenterAt(state.distance) + ROAD_WIDTH * 0.5 + 0.35;
               const atStation = Math.abs(gs.z) < 9.5 && insideSideBay && speedKmh < 8;
               if (atStation) window.__apexAtGasStation = true;
               const fuelBtn = document.getElementById('btnFuelExit');
@@ -5781,6 +5917,8 @@
             if (isRealistic) {
               const redAhead = state.trafficLights.find(tl => tl.phase === 'RED' && tl.z < t.z && t.z - tl.z < 16);
               if (redAhead) effSpeed = Math.max(0, t.speed * Math.max(0, (t.z - redAhead.z - 6) / 10));
+              const rbDist = Math.abs(((state.distance - t.z - ROUNDABOUT_AT) % ROAD_CYCLE + ROAD_CYCLE) % ROAD_CYCLE);
+              if (Math.min(rbDist, ROAD_CYCLE - rbDist) < 55) effSpeed = Math.min(effSpeed, 8.5); /* מאטים בכיכר */
             }
             t.z += (p.speed - effSpeed) * dt;
 
@@ -5812,10 +5950,10 @@
                 if (b) { b.material.color.set(braking ? 0xff0000 : 0x991b1b); b.scale.set(1, 1, 1); }
               });
             }
-            const targetX = getLaneCenterX(t.targetLane);
+            const targetX = getLaneCenterX(t.targetLane) + roadCenterForZ(t.z) + roundaboutAvoidX(getLaneCenterX(t.targetLane), state.distance - t.z);
             const laneMoveSpeed = t.honkedBoost ? 9.5 : 3.2;
             t.x += (targetX - t.x) * Math.min(1, laneMoveSpeed * dt);
-            if (Math.abs(t.x - targetX) < 0.08) {
+            if (Math.abs((t.x - roadCenterForZ(t.z) - roundaboutAvoidX(getLaneCenterX(t.targetLane), state.distance - t.z)) - getLaneCenterX(t.targetLane)) < 0.12) {
               t.lane = t.targetLane;
               t.honkedBoost = false;
             }
@@ -5900,9 +6038,51 @@
           if (hudNitroBar) hudNitroBar.style.width = `${bpPct}%`;
           if (hudCash) hudCash.textContent = Math.floor(saveData.cash).toLocaleString();
 
-          if(isRealistic && state.screen==='PLAYING'){ var __curve=Math.sin(state.distance/180); if(Math.abs(__curve)>0.55){ state.player.x += Math.sign(__curve)*(Math.abs(__curve)-0.55)*dt*state.player.speed*0.06; var __ct=document.getElementById('trafficLightHud'); if(__ct) __ct.textContent=(__curve>0?'↪️ פנייה ימינה! תפנה שמאלה':'↩️ פנייה שמאלה! תפנה ימינה'); } } updateHUD(speedKmh);
+          { const __pill = document.getElementById('hudRoadCurvePill');
+            if (__pill) {
+              if (!isRealistic || state.screen !== 'PLAYING') __pill.classList.add('hidden');
+              else {
+                const __rb = roundaboutInfo();
+                const __ahead = roadCenterAt(state.distance + 110) - roadCenterAt(state.distance);
+                let __txt = '';
+                if (__rb.ahead > -30 && __rb.ahead < 170) __txt = 'כיכר לפניך ' + Math.max(0, Math.round(__rb.ahead)) + 'מ׳ — סע מסביב לאי';
+                else if (__ahead > 2.2) __txt = 'פנייה ימינה לפניך';
+                else if (__ahead < -2.2) __txt = 'פנייה שמאלה לפניך';
+                __pill.textContent = __txt;
+                __pill.classList.toggle('hidden', !__txt);
+              }
+            } }
+          updateHUD(speedKmh);
         } catch (err) {
           console.error('שגיאה בלולאת העדכון:', err);
+        }
+      }
+
+      function layoutRoadCurve() {
+        if (!useWebGL) return;
+        for (const chunk of roadChunks) {
+          const sDist = state.distance - chunk.position.z;
+          chunk.position.x = roadCenterAt(sDist);
+          chunk.rotation.y = -Math.atan(roadSlopeAt(sDist));
+        }
+        for (const pole of poleMeshes) {
+          if (pole.userData.baseX === undefined) pole.userData.baseX = pole.position.x;
+          pole.position.x = pole.userData.baseX + roadCenterForZ(pole.position.z);
+          pole.rotation.y = -Math.atan(roadSlopeAt(state.distance - pole.position.z));
+        }
+        for (const sc of sceneryMeshes) {
+          if (sc.userData.baseX === undefined) sc.userData.baseX = sc.position.x;
+          sc.position.x = sc.userData.baseX + roadCenterForZ(sc.position.z);
+        }
+        if (roundaboutMesh) {
+          const rb = roundaboutInfo();
+          const show = roadCurveEnabled() && state.screen !== 'MENU' && Math.abs(rb.z) < 270;
+          roundaboutMesh.visible = show;
+          if (show) {
+            roundaboutMesh.position.set(roadCenterAt(rb.center), 0, rb.z);
+            const detail = !(window.__apexQuality && window.__apexQuality.level === 'low');
+            roundaboutMesh.children.forEach(c => { if (c.name === 'roundaboutDetail') c.visible = detail; });
+          }
         }
       }
 
@@ -5937,6 +6117,7 @@
             sl.position.z = -55 - Math.random() * 25;
           }
         }
+        layoutRoadCurve();
       }
 
       function render() {
@@ -5953,9 +6134,11 @@
             rpmBarMesh.scale.x = scaleX;
           }
 
+          layoutRoadCurve();
           for (const t of state.traffic) {
             if (t.mesh) {
               t.mesh.position.set(t.x, 0, t.z);
+              t.mesh.rotation.y = -Math.atan(roadSlopeAt(state.distance - t.z)) - Math.max(-0.22, Math.min(0.22, (getLaneCenterX(t.targetLane) - (t.x - roadCenterForZ(t.z))) * 0.05));
               const blinkLeft = t.mesh.getObjectByName('blinkLeft');
               const blinkRight = t.mesh.getObjectByName('blinkRight');
               const blinkOn = Math.floor(performance.now() / 220) % 2 === 0;
@@ -5976,6 +6159,8 @@
           for (const tl of state.trafficLights) {
             if (tl.mesh) {
               tl.mesh.position.z = tl.z;
+              tl.mesh.position.x = roadCenterForZ(tl.z);
+              tl.mesh.rotation.y = -Math.atan(roadSlopeAt(state.distance - tl.z));
               for (let idx = 0; idx < 2; idx++) {
                 const rMesh = tl.mesh.getObjectByName(`redLight_${idx}`);
                 const yMesh = tl.mesh.getObjectByName(`yellowLight_${idx}`);
@@ -6012,6 +6197,7 @@
             poleMeshes.forEach(m => { m.visible = false; });
             sceneryMeshes.forEach(m => { m.visible = false; });
             speedLineMeshes.forEach(m => { m.visible = false; });
+            if (roundaboutMesh) roundaboutMesh.visible = false;
             state.traffic.forEach(t => { if (t.mesh) t.mesh.visible = false; });
             state.trafficLights.forEach(tl => { if (tl.mesh) tl.mesh.visible = false; });
             if (policeMesh) policeMesh.visible = false;
@@ -6154,7 +6340,7 @@
             camera.updateProjectionMatrix();
             camera.position.set(p.x + shakeX, 1.14 + shakeY, -0.15);
             camera.rotation.order = 'YXZ';
-            camera.rotation.y = -p.steerAngle * 0.08;
+            camera.rotation.y = -p.steerAngle * 0.08 - Math.atan(roadSlopeAt(state.distance + 28)) * 0.55;
             camera.rotation.x = p.pitchAngle * 0.4;
             camera.rotation.z = p.rollAngle * 0.7;
           } else if (state.cameraMode === 'CHASE') {
@@ -6164,13 +6350,13 @@
               exteriorCarMesh.position.set(p.x, 0, 0);
               exteriorCarMesh.rotation.z = p.rollAngle;
               exteriorCarMesh.rotation.x = p.pitchAngle;
-              exteriorCarMesh.rotation.y = -p.steerAngle * 0.12;
+              exteriorCarMesh.rotation.y = -p.steerAngle * 0.12 - Math.atan(roadSlopeAt(state.distance));
             }
             camera.fov = state.isBoosting ? 80 : 72;
             camera.updateProjectionMatrix();
             camera.position.set(p.x * 0.85 + shakeX, 2.55 + shakeY, 4.9);
             camera.rotation.order = 'YXZ';
-            camera.rotation.y = -p.steerAngle * 0.06;
+            camera.rotation.y = -p.steerAngle * 0.06 - Math.atan(roadSlopeAt(state.distance + 28)) * 0.45;
             camera.rotation.x = -0.14;
             camera.rotation.z = p.rollAngle * 0.35;
           } else if (state.cameraMode === 'HOOD') {
@@ -6180,7 +6366,7 @@
             camera.updateProjectionMatrix();
             camera.position.set(p.x + shakeX, 0.92 + shakeY, -1.65);
             camera.rotation.order = 'YXZ';
-            camera.rotation.y = -p.steerAngle * 0.08;
+            camera.rotation.y = -p.steerAngle * 0.08 - Math.atan(roadSlopeAt(state.distance + 28)) * 0.55;
             camera.rotation.x = p.pitchAngle * 0.35 - 0.03;
             camera.rotation.z = p.rollAngle * 0.5;
           } else {
@@ -6190,7 +6376,7 @@
               exteriorCarMesh.position.set(p.x, 0, 0);
               exteriorCarMesh.rotation.z = p.rollAngle;
               exteriorCarMesh.rotation.x = p.pitchAngle;
-              exteriorCarMesh.rotation.y = -p.steerAngle * 0.12;
+              exteriorCarMesh.rotation.y = -p.steerAngle * 0.12 - Math.atan(roadSlopeAt(state.distance));
             }
             camera.fov = 68;
             camera.updateProjectionMatrix();
@@ -6224,12 +6410,13 @@
 
         const roadTopW = w * 0.16;
         const roadBotW = w * 0.92;
-        const centerShift = -p.x * (w * 0.055) + shakeX * 35;
+        const centerShift = -(p.x - roadCenterAt(state.distance)) * (w * 0.055) + shakeX * 35;
+        const curveShiftTop = (roadCenterAt(state.distance + 150) - roadCenterAt(state.distance)) * w * 0.028;
 
         ctx.fillStyle = map.roadColor;
         ctx.beginPath();
-        ctx.moveTo(w * 0.5 - roadTopW * 0.5 + centerShift * 0.25, horizonY);
-        ctx.lineTo(w * 0.5 + roadTopW * 0.5 + centerShift * 0.25, horizonY);
+        ctx.moveTo(w * 0.5 - roadTopW * 0.5 + (centerShift * 0.25 + curveShiftTop), horizonY);
+        ctx.lineTo(w * 0.5 + roadTopW * 0.5 + (centerShift * 0.25 + curveShiftTop), horizonY);
         ctx.lineTo(w * 0.5 + roadBotW * 0.5 + centerShift, h);
         ctx.lineTo(w * 0.5 - roadBotW * 0.5 + centerShift, h);
         ctx.closePath();
@@ -6239,7 +6426,7 @@
         ctx.strokeStyle = 'rgba(255,255,255,0.45)';
         for (let lane = 1; lane < NUM_LANES; lane++) {
           const frac = lane / NUM_LANES;
-          const topX = w * 0.5 + (frac - 0.5) * roadTopW + centerShift * 0.25;
+          const topX = w * 0.5 + (frac - 0.5) * roadTopW + (centerShift * 0.25 + curveShiftTop);
           const botX = w * 0.5 + (frac - 0.5) * roadBotW + centerShift;
           ctx.lineWidth = 2;
           ctx.setLineDash([14, 18]);
@@ -6251,6 +6438,23 @@
         }
         ctx.setLineDash([]);
 
+        if (roadCurveEnabled()) {
+          const rbF = roundaboutInfo();
+          if (rbF.z < -4 && rbF.z > -200) {
+            const depthF = Math.max(0.02, Math.min(1, 1 - Math.abs(rbF.z) / 200));
+            const pCurveF = Math.pow(depthF, 1.7);
+            const syF = horizonY + pCurveF * (h - horizonY);
+            const roadWF = roadTopW + pCurveF * (roadBotW - roadTopW);
+            const sxF = w * 0.5 + centerShift * (0.25 + pCurveF * 0.75) + curveShiftTop * (1 - pCurveF);
+            ctx.fillStyle = '#3f7a24';
+            ctx.beginPath();
+            ctx.ellipse(sxF, syF, roadWF * 0.31, Math.max(3, roadWF * 0.07), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
         const visibleTraffic = [...state.traffic].sort((a, b) => a.z - b.z);
         for (const t of visibleTraffic) {
           if (t.z > 2 || t.z < -200) continue;
@@ -6259,7 +6463,7 @@
           const sy = horizonY + pCurve * (h - horizonY);
           const roadWAtY = roadTopW + pCurve * (roadBotW - roadTopW);
           const shiftAtY = centerShift * (0.25 + pCurve * 0.75);
-          const laneFrac = (t.x + ROAD_WIDTH * 0.5) / ROAD_WIDTH;
+          const laneFrac = ((t.x - roadCenterForZ(t.z)) + ROAD_WIDTH * 0.5) / ROAD_WIDTH;
           const sx = w * 0.5 + (laneFrac - 0.5) * roadWAtY + shiftAtY;
 
           const cw = (t.width / ROAD_WIDTH) * roadWAtY;
@@ -7271,7 +7475,7 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
   }else{
    ghost.visible=Math.abs((g.dist||0)-myDist)<120;
    ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=false});
-   ghost.rotation.y=0;var __gx=g.x||0,__gz=-((g.dist||0)-myDist),__px=st&&st.player?st.player.x:0;
+   ghost.rotation.y=0;var __gx=g.x||0,__gz=-((g.dist||0)-myDist),__px=st&&st.player?st.player.x:0;if(window.__apexRoadCurve)__gx+=window.__apexRoadCurve.centerAt(myDist)-window.__apexRoadCurve.centerAt(g.dist||0);
    if(Math.abs(__gz)<4.5&&Math.abs(__gx-__px)<1.9)__gx=__px+(__gx>=__px?2.3:-2.3);
    if(Math.abs(ghost.position.z-__gz)>30||Math.abs(ghost.position.x-__gx)>30)ghost.position.set(__gx,0,__gz);
    else{var k=1-Math.exp(-dt*8);ghost.position.x+=(__gx-ghost.position.x)*k;ghost.position.z+=(__gz-ghost.position.z)*k;ghost.position.y=0}
