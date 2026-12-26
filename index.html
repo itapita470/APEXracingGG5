@@ -8551,6 +8551,12 @@ function attachRealModel(g){
  if(!src)return false;
  try{
   var clone=src.clone(true);clone.visible=true;
+  /* Player/remote GLBs are cloned from __apexCarModels, whose scene root
+     ALREADY carries rotation.y=def.rotY from the main game. Reset it here so
+     inner.rotation.y=def.rotY below applies the yaw exactly ONCE — applying
+     it twice (PI+PI) left the car facing backwards. Traffic GLBs are raw
+     (rotation 0), so the same reset keeps their single PI correct too. */
+  clone.rotation.set(0,0,0);
   clone.traverse(function(o){if(o.isMesh){o.visible=true;o.castShadow=quality()!=='low';
    var mats=Array.isArray(o.material)?o.material:[o.material];
    o.material=Array.isArray(o.material)?mats.map(function(m){return m&&m.clone?m.clone():m}):(mats[0]&&mats[0].clone?mats[0].clone():mats[0]);
@@ -8580,45 +8586,136 @@ function makeCar(color,name,carId,kind,seed){
  attachRealModel(g);
  return g;
 }
+/* clothing textures: shared canvas fabrics (weave/stripes/checks/dots/denim) */
+var CLOTHM={};
+function clothMat(hex,pattern){
+ var key=hex+'|'+pattern;if(CLOTHM[key])return CLOTHM[key];
+ var cv=document.createElement('canvas');cv.width=cv.height=128;var c=cv.getContext('2d');
+ var base='#'+('000000'+hex.toString(16)).slice(-6);
+ c.fillStyle=base;c.fillRect(0,0,128,128);
+ c.fillStyle='rgba(255,255,255,0.16)';
+ if(pattern===1){for(var x=0;x<128;x+=24)c.fillRect(x,0,9,128);}
+ else if(pattern===2){for(var x2=0;x2<128;x2+=26)c.fillRect(x2,0,11,128);
+  c.fillStyle='rgba(0,0,0,0.18)';for(var y=0;y<128;y+=26)c.fillRect(0,y,128,11);}
+ else if(pattern===3){for(var dx=12;dx<128;dx+=30)for(var dy=12;dy<128;dy+=30){
+  c.beginPath();c.arc(dx+(dy%60?7:0),dy,5,0,7);c.fill();}}
+ else if(pattern===4){c.strokeStyle='rgba(255,255,255,0.20)';c.lineWidth=2;
+  for(var d=-128;d<128;d+=7){c.beginPath();c.moveTo(d,128);c.lineTo(d+128,0);c.stroke();}}
+ c.fillStyle='rgba(0,0,0,0.07)';
+ for(var w=0;w<128;w+=3)c.fillRect(0,w,128,1); /* weave */
+ var tx=new THREE.CanvasTexture(cv);tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(2,2);
+ var m=new THREE.MeshStandardMaterial({map:tx,roughness:0.92,metalness:0.02});
+ CLOTHM[key]=m;return m;
+}
+function meshPart(parent,geo,mt,x,y,z){var q=new THREE.Mesh(geo,mt);q.position.set(x,y,z);
+ q.castShadow=quality()!=='low';parent.add(q);return q}
+function limbMesh(parent,r1,r2,len,mt,y){var q=meshPart(parent,new THREE.CylinderGeometry(r1,r2,len,11),mt,0,y,0);return q}
 function makePerson(i){
  var g=new THREE.Group(),body=new THREE.Group();g.add(body);
- var cols=[0xef4444,0x3b82f6,0x22c55e,0xf59e0b,0xa855f7,0xec4899,0x14b8a6,0xf8fafc,0x0ea5e9,0xeab308];
- var pants=[0x1f2937,0x334155,0x713f12,0x14532d,0x581c87][i%5];
- var skin=[0xf1c27d,0xe0ac69,0x8d5524,0xffdbac,0xc68642][i%5];
- var hairC=[0x111827,0x78350f,0xfacc15,0x374151,0xb45309,0x9ca3af][i%6];
- var shirt=cols[i%cols.length];
- part(body,0.46,0.3,0.27,pants,0,0.82,0);                       // hips
- var torso=part(body,0.52,0.66,0.3,shirt,0,1.22,0,0.75);        // torso/jacket
- part(body,0.07,0.6,0.03,0xf8fafc,0,1.22,-0.16);                 // zipper
- part(body,0.54,0.1,0.32,shirt,0,1.52,0);                        // shoulders
- cyl(body,0.09,0.1,0.16,skin,0,1.62,0,10);                       // neck
- var headG=new THREE.Group();headG.position.y=1.82;body.add(headG);
- sph(headG,0.235,skin,0,0,0,0.92,1.05,0.98);                     // head
- sph(headG,0.045,skin,0,-0.02,-0.23);                            // nose
- [-0.085,0.085].forEach(function(x){sph(headG,0.028,0x111827,x,0.05,-0.21);sph(headG,0.05,skin,x*2.6,0,0)}); // eyes+ears
- var hair=sph(headG,0.245,hairC,0,0.09,0.035,0.96,0.82,1);       // hair cap
- if(i%4===1)part(headG,0.3,0.42,0.12,hairC,0,-0.18,0.2);         // long hair
- if(i%5===2){var cap=sph(headG,0.25,cols[(i+3)%cols.length],0,0.12,0,1,0.55,1);part(headG,0.34,0.04,0.3,cols[(i+3)%cols.length],0,0.1,-0.32)} // cap+brim
- if(i%7===3)part(headG,0.3,0.16,0.05,0x111827,0,0.05,-0.22);     // sunglasses
+ var cols=[0xef4444,0x2563eb,0x16a34a,0xf59e0b,0x9333ea,0xec4899,0x0d9488,0xf1f5f9,0x0284c7,0xeab308,0x334155,0xbe123c];
+ var pantsC=[0x1e3a5f,0x334155,0x713f12,0x14532d,0x111827,0x7c2d12,0x475569][i%7];
+ var skin=[0xf1c27d,0xe0ac69,0x8d5524,0xffdbac,0xc68642,0x6b4423][i%6];
+ var hairC=[0x111827,0x5b3413,0xd9a441,0x374151,0x92400e,0x9ca3af,0x7c2d12][i%7];
+ var shirt=cols[i%cols.length],shirtM=clothMat(shirt,i%4),pantsM=clothMat(pantsC,4);
+ var skinM=smat(skin,0.65,0.02),hairM=smat(hairC,0.85,0.02);
+ /* varied height + body type (child / slim / average / broad) */
+ var hs=[0.94,1.02,0.88,1.07,0.99,1.1,0.8,1.04][i%8];
+ var wf=[0.88,1.0,0.82,1.14,0.95,1.05,0.78,1.18][i%8];
+ body.scale.set(wf,hs,wf);
+ /* hips + tapered torso with fabric, collar, zipper/buttons, pocket, belt */
+ var hips=limbMesh(body,0.21,0.19,0.3,pantsM,0.86);hips.scale.z=0.72;
+ var torso=limbMesh(body,0.245,0.195,0.64,shirtM,1.24);torso.scale.z=0.68;
+ var chest=limbMesh(body,0.25,0.235,0.24,shirtM,1.47);chest.scale.z=0.7;
+ var collar=meshPart(body,new THREE.TorusGeometry(0.115,0.035,8,16),shirtM,0,1.585,0);
+ collar.rotation.x=Math.PI/2;collar.scale.z=0.8;
+ if(i%3===0)part(body,0.035,0.56,0.02,0xf8fafc,0,1.26,-0.165);      /* zipper */
+ else for(var b=0;b<4;b++)sph(body,0.018,0xf8fafc,0,1.44-b*0.14,-0.168); /* buttons */
+ part(body,0.13,0.13,0.02,shirt,0.13,1.36,-0.155);                    /* pocket */
+ var belt=limbMesh(body,0.215,0.215,0.07,smat(0x292524,0.7,0.1),1.0);belt.scale.z=0.74;
+ part(body,0.09,0.055,0.02,0xd7dde6,0,1.0,-0.165);                    /* buckle */
+ cyl(body,0.075,0.09,0.17,skin,0,1.64,0,11);                          /* neck */
+ /* head: realistic proportions, face features (front = -z) */
+ var headG=new THREE.Group();headG.position.y=1.83;body.add(headG);
+ var head=sph(headG,0.205,skin,0,0,0,0.9,1.08,0.96);
+ sph(headG,0.16,skin,0,-0.1,-0.045,0.82,0.72,0.85);                   /* jaw/chin */
+ var nose=sph(headG,0.038,skin,0,-0.025,-0.2,0.8,1.25,1);
+ [-1,1].forEach(function(sd){
+  sph(headG,0.034,0xffffff,sd*0.072,0.045,-0.183,1,0.82,0.55);       /* eye white */
+  sph(headG,0.017,[0x3b2314,0x1d4ed8,0x166534,0x111827][i%4],sd*0.072,0.045,-0.208); /* iris */
+  var brow=part(headG,0.075,0.016,0.02,hairC,sd*0.075,0.105,-0.19);brow.rotation.z=-sd*0.14;
+  sph(headG,0.045,skin,sd*0.185,0,0,0.45,1,0.7);                      /* ear */
+  sph(headG,0.045,0xfda4af,sd*0.115,-0.075,-0.155,1,0.65,0.4);       /* cheek */
+ });
+ var mouth=part(headG,0.085,0.018,0.02,0x9f3d54,0,-0.125,-0.185);     /* lips */
+ part(headG,0.07,0.012,0.015,0xffffff,0,-0.112,-0.188);                /* teeth hint */
+ /* hair styles: short / long / bun / curly / cap / bald+beard */
+ var style=i%6;
+ if(style!==5){var hair=sph(headG,0.215,hairC,0,0.075,0.035,0.94,0.86,0.98);
+  hair.material=hairM;
+  sph(headG,0.19,hairC,0,0.13,-0.045,0.95,0.62,0.9);}                 /* fringe mass */
+ if(style===1){part(headG,0.3,0.52,0.11,hairC,0,-0.22,0.17);
+  [-1,1].forEach(function(sd){part(headG,0.09,0.42,0.16,hairC,sd*0.19,-0.18,0.02)});}
+ if(style===2)sph(headG,0.105,hairC,0,0.24,0.13);                      /* bun */
+ if(style===3)for(var ci=0;ci<9;ci++){var ca=ci/9*6.28;
+  sph(headG,0.075,hairC,Math.cos(ca)*0.13,0.16+((ci*7)%3)*0.035,Math.sin(ca)*0.13);} /* curls */
+ if(style===4){var cap=sph(headG,0.22,cols[(i+3)%cols.length],0,0.1,0.01,0.98,0.62,1);
+  var brim=part(headG,0.3,0.03,0.26,cols[(i+3)%cols.length],0,0.085,-0.3);brim.rotation.x=0.1;}
+ if(style===5||i%9===6){var beard=sph(headG,0.165,hairC,0,-0.13,-0.075,0.92,0.78,0.85);} /* beard */
+ if(i%7===3)part(headG,0.29,0.09,0.04,0x111827,0,0.045,-0.2);         /* sunglasses */
  function arm(side){
-  var sh=new THREE.Group();sh.position.set(side*0.33,1.47,0);body.add(sh);
-  part(sh,0.17,0.42,0.19,shirt,0,-0.2,0);
-  var el=new THREE.Group();el.position.y=-0.42;sh.add(el);
-  part(el,0.14,0.38,0.16,skin,0,-0.18,0);
-  sph(el,0.085,skin,0,-0.42,0);                                 // hand
-  return {sh:sh,el:el};
+  var sh=new THREE.Group();sh.position.set(side*0.285,1.5,0);body.add(sh);
+  sph(sh,0.105,shirt,0,0,0);                                          /* shoulder */
+  limbMesh(sh,0.082,0.068,0.34,shirtM,-0.18);                         /* upper arm sleeve */
+  var el=new THREE.Group();el.position.y=-0.36;sh.add(el);
+  limbMesh(el,0.06,0.048,0.32,i%2?shirtM:skinM,-0.16);                /* forearm */
+  var hand=new THREE.Group();hand.position.y=-0.36;el.add(hand);
+  sph(hand,0.062,skin,0,-0.045,0,0.82,1.25,0.45);                     /* palm */
+  for(var f=0;f<4;f++)part(hand,0.02,0.085,0.02,skin,-0.04+f*0.027,-0.13,0); /* fingers */
+  var thumb=part(hand,0.022,0.07,0.022,skin,side*0.055,-0.07,-0.01);thumb.rotation.z=side*0.6;
+  if(side>0&&i%4===0){var watch=meshPart(el,new THREE.TorusGeometry(0.058,0.016,7,14),smat(0x111827,0.5,0.4),0,-0.29,0);
+   watch.rotation.x=Math.PI/2;}
+  return {sh:sh,el:el,hand:hand};
  }
  function leg(side){
-  var hip=new THREE.Group();hip.position.set(side*0.15,0.78,0);body.add(hip);
-  part(hip,0.2,0.42,0.22,pants,0,-0.2,0);
+  var hip=new THREE.Group();hip.position.set(side*0.125,0.82,0);body.add(hip);
+  limbMesh(hip,0.105,0.082,0.42,pantsM,-0.2);                         /* thigh */
   var knee=new THREE.Group();knee.position.y=-0.42;hip.add(knee);
-  part(knee,0.17,0.36,0.19,pants,0,-0.17,0);
-  part(knee,0.19,0.1,0.34,[0xf8fafc,0x111827,0xef4444,0x3b82f6][i%4],0,-0.37,-0.06); // shoe
-  return {hip:hip,knee:knee};
+  sph(knee,0.082,pantsC,0,0,0);
+  limbMesh(knee,0.075,0.055,0.38,i%5===4?skinM:pantsM,-0.19);         /* shin (shorts some) */
+  var foot=new THREE.Group();foot.position.y=-0.4;knee.add(foot);
+  var shoeC=[0xf8fafc,0x111827,0xef4444,0x2563eb,0xf59e0b][i%5];
+  part(foot,0.115,0.045,0.3,0xf8fafc,0,-0.028,-0.055);                /* sole */
+  part(foot,0.11,0.085,0.27,shoeC,0,0.025,-0.045);                    /* upper */
+  sph(foot,0.062,shoeC,0,0.015,-0.185,0.9,0.75,1);                    /* toe */
+  part(foot,0.09,0.02,0.12,0xffffff,0,0.075,-0.09);                   /* laces */
+  return {hip:hip,knee:knee,foot:foot};
  }
  var aL=arm(-1),aR=arm(1),lL=leg(-1),lR=leg(1);
- if(i%6===4)part(body,0.42,0.55,0.18,cols[(i+5)%cols.length],0,1.25,0.26); // backpack
- return {g:g,body:body,head:headG,aL:aL.sh,aR:aR.sh,eL:aL.el,eR:aR.el,lL:lL.hip,lR:lR.hip,kL:lL.knee,kR:lR.knee,phase:Math.random()*6.28};
+ if(i%6===4){part(body,0.4,0.52,0.17,cols[(i+5)%cols.length],0,1.28,0.24);
+  [-1,1].forEach(function(sd){part(body,0.07,0.44,0.03,cols[(i+5)%cols.length],sd*0.17,1.32,-0.17)});} /* backpack+straps */
+ if(i%8===5)part(body,0.34,0.42,0.1,0xf59e0b,0.3,0.92,0.05);          /* shopping bag */
+ var person={g:g,body:body,head:headG,aL:aL.sh,aR:aR.sh,eL:aL.el,eR:aR.el,
+  lL:lL.hip,lR:lR.hip,kL:lL.knee,kR:lR.knee,fL:lL.foot,fR:lR.foot,
+  phase:Math.random()*6.28,gait:Math.random()*6.28,hs:hs,mixer:null};
+ /* Some pedestrians use the real jogger GLB (own load = own skeleton, so
+    skinning works; cloning a skinned mesh would share the wrong bones).
+    Procedural person stays as fallback until/if it loads. */
+ if(i%3===0&&quality()!=='low'&&typeof THREE!=='undefined'&&THREE.GLTFLoader){
+  try{new THREE.GLTFLoader().load('https://polyfork.dev/cdn/riverside-jogger-9954ce.glb',function(gl){
+   var m=gl.scene;m.rotation.y=Math.PI; /* raw model faces +z, person front is -z */
+   var bb=new THREE.Box3().setFromObject(m),size=bb.getSize(new THREE.Vector3());
+   if(size.y>0.2){var sc=(1.72*hs)/size.y;m.scale.setScalar(sc);
+    bb=new THREE.Box3().setFromObject(m);m.position.y=-bb.min.y;}
+   m.traverse(function(o){if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+   g.add(m);body.visible=false;person.glb=m;
+   if(gl.animations&&gl.animations.length){
+    person.mixer=new THREE.AnimationMixer(m);
+    var clip=gl.animations.filter(function(a){return /walk|run|jog/i.test(a.name)})[0]||gl.animations[0];
+    var act=person.mixer.clipAction(clip);act.timeScale=0.85;act.play();
+   }
+  },undefined,function(){});}catch(e){}
+ }
+ return person;
 }
 function buildCity(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87c5e8);
@@ -8702,16 +8799,262 @@ function buildCity(){
  /* detailed street: trees, lamps, benches, bins, traffic lights, crosswalks,
     bus stops, signs, fences, grass — instanced/shared where repeated */
  var dummy=new THREE.Object3D();
- function instanced(geo,mt,pts,fn){var im=new THREE.InstancedMesh(geo,mt,pts.length);
-  pts.forEach(function(p,i){dummy.position.set(p[0],p[1],p[2]);dummy.rotation.set(0,p[3]||0,0);
-   var sc=p[4]||1;dummy.scale.set(sc,p[5]||sc,sc);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);if(fn)fn(p,i)});
-  im.castShadow=quality()!=='low';scene.add(im);return im}
- var treePts=[];
- for(var t=-225;t<=225;t+=30){[[t,-18],[t,18],[-18,t],[18,t]].forEach(function(p,i){treePts.push([p[0],0,p[1],(t+i)%6,0.9+((t/30+i)%3)*0.18])})}
- instanced(new THREE.CylinderGeometry(0.2,0.34,2.8,8),smat(0x6b4423,0.95),treePts.map(function(p){return[p[0],1.4,p[2],p[3],p[4]]}));
- [0x2f7d32,0x3f9e4d,0x256b2a].forEach(function(gc,li){
-  instanced(new THREE.SphereGeometry(1.75-li*0.32,12,10),smat(gc,0.9),
-   treePts.map(function(p){return[p[0]+(li-1)*0.55,3.9+li*0.75,p[2]+(li%2?0.45:-0.35),p[3],p[4],p[4]*1.12]}));});
+ function instanced(geo,mt,pts,fn){var im=new THREE.InstancedMesh(geo,mt,Math.max(pts.length,1));
+  pts.forEach(function(p,i){dummy.position.set(p[0],p[1],p[2]);
+   dummy.rotation.set(p[6]||0,p[3]||0,p[7]||0);
+   var sc=p[4]||1;dummy.scale.set(sc,p[5]||sc,p[8]||sc);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);if(fn)fn(p,i)});
+  im.count=pts.length;im.castShadow=quality()!=='low';im.receiveShadow=true;scene.add(im);return im}
+ var treePts=[],treeIdx=0;
+ for(var t=-225;t<=225;t+=30){[[t,-18],[t,18],[-18,t],[18,t]].forEach(function(p,i){
+  var type=(treeIdx%7===3)?'palm':(treeIdx%5===2)?'pine':'round';
+  treePts.push({x:p[0],z:p[1],yaw:(t+i)%6,sc:0.85+((treeIdx*37)%5)*0.16,type:type,seed:treeIdx+1});
+  treeIdx++;})}
+ function rnd(n){var v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)}
+ /* bark texture */
+ var barkCv=document.createElement('canvas');barkCv.width=64;barkCv.height=128;
+ var bc=barkCv.getContext('2d');bc.fillStyle='#6b4423';bc.fillRect(0,0,64,128);
+ for(var bx2=0;bx2<64;bx2+=4){bc.fillStyle=(bx2%12<6)?'rgba(0,0,0,0.35)':'rgba(255,220,180,0.16)';
+  bc.fillRect(bx2+((bx2*7)%3),0,2.4,128);}
+ for(var by=0;by<128;by+=11){bc.fillStyle='rgba(0,0,0,0.22)';bc.fillRect((by*13)%48,by,15,2.4);}
+ var barkTex=new THREE.CanvasTexture(barkCv);barkTex.wrapS=barkTex.wrapT=THREE.RepeatWrapping;barkTex.repeat.set(2,2);
+ var barkMat=new THREE.MeshStandardMaterial({map:barkTex,roughness:1,metalness:0});
+ var leafGreens=[0x2f7d32,0x3f9e4d,0x256b2a,0x57a639,0x1e5c2e,0x74b72e];
+ var leafMats=leafGreens.map(function(gc){return new THREE.MeshStandardMaterial(
+  {color:gc,roughness:0.95,metalness:0,flatShading:true})});
+ var roundTrees=treePts.filter(function(p){return p.type==='round'});
+ var pineTrees=treePts.filter(function(p){return p.type==='pine'});
+ var palmTrees=treePts.filter(function(p){return p.type==='palm'});
+ /* Real leafy trees, three silhouettes like the reference photos:
+    0 tall leafy, 1 wide spreading, 2 round elm. Gnarled segmented trunks
+    fork into primary/secondary branches and twigs; thousands of small
+    alpha-tested leaf-cluster cards (instanced, shared textures) form a
+    dense irregular canopy — no smooth balls or cones. Pines/palms below
+    are kept as before. */
+ function segInstanced(segs,mt){
+  if(!segs.length)return null;
+  var geo=new THREE.CylinderGeometry(0.68,1,1,7);
+  var im=new THREE.InstancedMesh(geo,mt,segs.length);
+  var up=new THREE.Vector3(0,1,0),a=new THREE.Vector3(),b=new THREE.Vector3(),d=new THREE.Vector3();
+  segs.forEach(function(s,i){
+   a.set(s[0],s[1],s[2]);b.set(s[3],s[4],s[5]);d.subVectors(b,a);
+   var len=Math.max(d.length(),0.001);
+   dummy.position.copy(a).add(b).multiplyScalar(0.5);
+   dummy.quaternion.setFromUnitVectors(up,d.normalize());
+   dummy.scale.set(s[6],len,s[6]);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
+  });
+  dummy.quaternion.identity();dummy.rotation.set(0,0,0);
+  im.castShadow=quality()!=='low';im.receiveShadow=true;scene.add(im);return im;
+ }
+ function leafTexture(palette,seedBase){
+  var cv=document.createElement('canvas');cv.width=cv.height=256;
+  var c=cv.getContext('2d');c.clearRect(0,0,256,256);
+  /* fine twigs behind the leaves */
+  c.strokeStyle='rgba(62,42,24,0.75)';c.lineWidth=2;
+  for(var tw=0;tw<26;tw++){
+   var tx=128+(rnd(seedBase+tw*3)-0.5)*150,ty=128+(rnd(seedBase+tw*5)-0.5)*150;
+   c.beginPath();c.moveTo(128,140);c.quadraticCurveTo((128+tx)/2+(rnd(tw+seedBase)-0.5)*36,
+    (140+ty)/2+(rnd(tw*7+seedBase)-0.5)*36,tx,ty);c.stroke();
+  }
+  /* hundreds of individual small leaves, denser toward the middle */
+  for(var lf=0;lf<560;lf++){
+   var ang=rnd(seedBase+lf*1.37)*6.283,rad=Math.pow(rnd(seedBase+lf*2.11),0.78)*116;
+   var lx=128+Math.cos(ang)*rad*1.04,ly=128+Math.sin(ang)*rad*0.96;
+   var ls=(4.2+rnd(seedBase+lf*3.7)*7.6)*(1.08-rad/210);
+   c.save();c.translate(lx,ly);c.rotate(rnd(seedBase+lf*4.3)*6.283);
+   c.fillStyle=palette[Math.floor(rnd(seedBase+lf*5.9)*palette.length)];
+   c.beginPath();c.ellipse(0,0,ls,ls*0.42,0,0,6.283);c.fill();
+   c.strokeStyle='rgba(20,60,22,0.35)';c.lineWidth=0.7;
+   c.beginPath();c.moveTo(-ls,0);c.lineTo(ls,0);c.stroke();c.restore();
+  }
+  /* irregular fading rim so a cluster never reads as a square card */
+  c.globalCompositeOperation='destination-in';
+  var fade=c.createRadialGradient(128,128,34,128,128,128);
+  fade.addColorStop(0,'rgba(0,0,0,1)');fade.addColorStop(0.58,'rgba(0,0,0,1)');
+  fade.addColorStop(0.84,'rgba(0,0,0,0.55)');fade.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=fade;c.fillRect(0,0,256,256);
+  c.globalCompositeOperation='destination-out';
+  for(var nb2=0;nb2<42;nb2++){
+   var na=rnd(seedBase+nb2*9.1)*6.283,nr=92+rnd(seedBase+nb2*4.7)*38;
+   c.beginPath();c.arc(128+Math.cos(na)*nr,128+Math.sin(na)*nr,
+    7+rnd(seedBase+nb2*6.3)*17,0,6.283);c.fill();
+  }
+  c.globalCompositeOperation='source-over';
+  var tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;return tex;
+ }
+ var leafCardMats=[
+  new THREE.MeshStandardMaterial({map:leafTexture(
+   ['#1d5c2a','#2e7d32','#3f9e4d','#57a639','#74b72e','#2a6b35'],101),
+   alphaTest:0.32,side:THREE.DoubleSide,roughness:0.95,metalness:0}),
+  new THREE.MeshStandardMaterial({map:leafTexture(
+   ['#4d7c0f','#65a30d','#84cc16','#a3b81c','#3f7d2e','#c0ca33'],202),
+   alphaTest:0.32,side:THREE.DoubleSide,roughness:0.95,metalness:0}),
+  new THREE.MeshStandardMaterial({map:leafTexture(
+   ['#14532d','#1e6b34','#2f8f46','#43a047','#66bb4a','#256b2a'],303),
+   alphaTest:0.32,side:THREE.DoubleSide,roughness:0.95,metalness:0})
+ ];
+ /* one cluster = three crossed leaf cards, instanced thousands of times */
+ function leafClusterGeometry(){
+  var pos=[],uv=[],idx=[];
+  for(var k=0;k<3;k++){
+   var a=k*Math.PI/3,ux=Math.cos(a)*0.5,uz=Math.sin(a)*0.5;
+   var vx=-Math.sin(a)*0.16,vy=0.48,vz=Math.cos(a)*0.16,base=k*4;
+   pos.push(-ux-vx,-vy,-uz-vz, ux-vx,-vy,uz-vz, ux+vx,vy,uz+vz, -ux+vx,vy,-uz+vz);
+   uv.push(0,0,1,0,1,1,0,1);
+   idx.push(base,base+1,base+2,base,base+2,base+3);
+  }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx);g.computeVertexNormals();return g;
+ }
+ /* irregular inner foliage volume (jittered, never a smooth ball) */
+ function innerLeafGeometry(){
+  var g=new THREE.IcosahedronGeometry(1,1),pa=g.attributes.position;
+  for(var i=0;i<pa.count;i++){
+   var x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);
+   var h=rnd(Math.round((x+2)*37)*13+Math.round((y+2)*41)*7+Math.round((z+2)*43)*3);
+   var s=0.78+h*0.42;pa.setXYZ(i,x*s,y*s*(0.82+h*0.3),z*s);
+  }
+  g.computeVertexNormals();return g;
+ }
+ var trunkSegs=[],branchSegs=[],twigSegs=[];
+ var leafBuckets=[[],[],[]];
+ var clusterBuckets=leafGreens.map(function(){return[]});
+ roundTrees.forEach(function(p){
+  var kind=p.seed%3; /* 0 tall, 1 spreading, 2 elm */
+  var sc=p.sc,H=(kind===0?8.8+rnd(p.seed)*1.8:kind===1?5.9+rnd(p.seed)*0.9:7.1+rnd(p.seed)*1.1)*sc;
+  var trunkH=H*(kind===0?0.46:kind===1?0.34:0.40);
+  var leanA=p.yaw,lean=(kind===1?0.55:0.28)*sc;
+  var forkX=p.x+Math.cos(leanA)*lean,forkZ=p.z+Math.sin(leanA)*lean;
+  /* root flares */
+  for(var rf=0;rf<5;rf++){
+   var ra=p.yaw+rf/5*6.283+rnd(p.seed+rf)*0.5;
+   trunkSegs.push([p.x,0.34*sc,p.z,p.x+Math.cos(ra)*0.62*sc,0.02,p.z+Math.sin(ra)*0.62*sc,0.13*sc]);
+  }
+  /* curved, segmented trunk up to the fork */
+  var prev=[p.x,-0.1,p.z],steps=4;
+  for(var st=1;st<=steps;st++){
+   var f=st/steps,wob=Math.sin(f*2.4+p.seed)*0.10*sc;
+   var nx=p.x+(forkX-p.x)*f*f+Math.cos(leanA+1.57)*wob;
+   var nz=p.z+(forkZ-p.z)*f*f+Math.sin(leanA+1.57)*wob;
+   var ny=trunkH*f;
+   trunkSegs.push([prev[0],prev[1],prev[2],nx,ny,nz,(0.40-0.20*f)*(kind===1?1.18:1)*sc]);
+   prev=[nx,ny,nz];
+  }
+  /* primary branches to canopy anchors, then secondary twigs */
+  var anchors=[];
+  var nb=quality()==='low'?5:quality()==='medium'?7:9;
+  if(kind===1)nb+=2;
+  for(var bi2=0;bi2<nb;bi2++){
+   var ba=p.yaw+bi2/nb*6.283+(rnd(p.seed*10+bi2)-0.5)*0.75;
+   var reach=(kind===0?1.15+rnd(p.seed+bi2)*0.85:
+              kind===1?2.35+rnd(p.seed+bi2)*1.25:
+                       1.65+rnd(p.seed+bi2)*0.95)*sc;
+   var rise=(kind===0?0.52+rnd(p.seed*3+bi2)*0.42:
+             kind===1?0.20+rnd(p.seed*3+bi2)*0.30:
+                      0.38+rnd(p.seed*3+bi2)*0.36)*H;
+   var ex=forkX+Math.cos(ba)*reach,ey=Math.min(trunkH+rise,H*0.97),ez=forkZ+Math.sin(ba)*reach;
+   var mx=forkX+Math.cos(ba)*reach*0.48,my=trunkH+rise*0.42,mz=forkZ+Math.sin(ba)*reach*0.48;
+   branchSegs.push([forkX,trunkH-0.12*sc,forkZ,mx,my,mz,0.15*sc]);
+   branchSegs.push([mx,my,mz,ex,ey,ez,0.085*sc]);
+   anchors.push([ex,ey,ez]);
+   anchors.push([mx+Math.cos(ba)*reach*0.25,my+rise*0.28,mz+Math.sin(ba)*reach*0.25]);
+   var nt=quality()==='low'?2:3;
+   for(var ti=0;ti<nt;ti++){
+    var ta=ba+(rnd(p.seed*7+bi2*5+ti)-0.5)*1.5;
+    var tl=(0.55+rnd(p.seed+bi2+ti*3)*0.75)*sc;
+    var tx2=ex+Math.cos(ta)*tl,ty2=Math.min(ey+(0.25+rnd(p.seed+ti)*0.65)*sc,H*1.02),tz2=ez+Math.sin(ta)*tl;
+    twigSegs.push([ex,ey,ez,tx2,ty2,tz2,0.038*sc]);
+    anchors.push([tx2,ty2,tz2]);
+   }
+  }
+  anchors.push([forkX,H*0.98,forkZ]);
+  anchors.push([forkX,H*0.80,forkZ]);
+  /* dark irregular inner volume so the canopy is not see-through */
+  var innerN=quality()==='low'?7:quality()==='medium'?11:15;
+  for(var ii=0;ii<innerN;ii++){
+   var ia=anchors[Math.floor(rnd(p.seed*19+ii*3)*anchors.length)];
+   var is2=(kind===1?0.95:0.78)+rnd(p.seed+ii*7)*0.55;
+   clusterBuckets[(p.seed+ii)%leafGreens.length].push([
+    ia[0]+(rnd(p.seed+ii)-0.5)*0.7*sc,ia[1]+(rnd(p.seed*2+ii)-0.5)*0.6*sc,
+    ia[2]+(rnd(p.seed*3+ii)-0.5)*0.7*sc,rnd(p.seed+ii*11)*6.283,
+    is2*sc,is2*sc*(0.72+rnd(ii+p.seed)*0.4),0,0,is2*sc*(0.8+rnd(ii*3+p.seed)*0.45)]);
+  }
+  /* dense small leaf clusters: mostly on branch anchors, rest on the
+     species-shaped outer shell */
+  var cardN=quality()==='low'?40:quality()==='medium'?78:122;
+  for(var ci2=0;ci2<cardN;ci2++){
+   var cx,cy,cz;
+   if(rnd(p.seed*23+ci2*1.7)<0.72){
+    var an=anchors[Math.floor(rnd(p.seed*29+ci2*3.1)*anchors.length)];
+    var spread=(kind===1?0.95:0.78)*sc;
+    cx=an[0]+(rnd(p.seed+ci2*3)+rnd(p.seed+ci2*5)-1)*spread;
+    cy=an[1]+(rnd(p.seed+ci2*7)+rnd(p.seed+ci2*11)-1)*spread*0.82;
+    cz=an[2]+(rnd(p.seed+ci2*13)+rnd(p.seed+ci2*17)-1)*spread;
+   }else{
+    var th=rnd(p.seed*31+ci2*3)*6.283;
+    if(kind===0){ /* tall teardrop */
+     var fy=0.40+Math.pow(rnd(p.seed+ci2*19),0.8)*0.60;
+     var prof=Math.pow(Math.sin(Math.PI*Math.min(1,Math.max(0,(fy-0.34)/0.70))),0.62);
+     var rr=(0.35+prof*1.45)*sc*Math.sqrt(rnd(p.seed+ci2*23));
+     cx=forkX+Math.cos(th)*rr;cz=forkZ+Math.sin(th)*rr;cy=H*fy;
+    }else if(kind===1){ /* wide spreading, drooping rim */
+     var rr2=(0.6+Math.pow(rnd(p.seed+ci2*23),0.55)*2.75)*sc;
+     cx=forkX+Math.cos(th)*rr2;cz=forkZ+Math.sin(th)*rr2;
+     cy=H*(0.86+rnd(p.seed+ci2*29)*0.20)-Math.pow(rr2/(3.4*sc),2)*1.25*sc;
+    }else{ /* round elm crown */
+     var ph=Math.acos(2*rnd(p.seed*17+ci2*5)-1);
+     var rr3=(0.55+rnd(p.seed+ci2*23)*0.55)*sc;
+     cx=forkX+Math.sin(ph)*Math.cos(th)*rr3*2.05;
+     cy=H*0.72+Math.cos(ph)*rr3*1.55;
+     cz=forkZ+Math.sin(ph)*Math.sin(th)*rr3*2.05;
+    }
+   }
+   cy=Math.max(cy,trunkH*0.92);
+   var cs=(0.78+rnd(p.seed*13+ci2*11)*0.72)*sc;
+   var bucket=rnd(p.seed+ci2*37)<0.86?kind:2;
+   leafBuckets[bucket].push([cx,cy,cz,rnd(ci2+p.seed)*6.283,cs,
+    cs*(0.78+rnd(ci2*3+p.seed)*0.45),
+    (rnd(ci2*7+p.seed)-0.5)*1.05,(rnd(ci2*11+p.seed)-0.5)*1.05,
+    cs*(0.85+rnd(ci2*13+p.seed)*0.4)]);
+  }
+ });
+ segInstanced(trunkSegs,barkMat);
+ segInstanced(branchSegs,barkMat);
+ segInstanced(twigSegs,barkMat);
+ var innerGeo=innerLeafGeometry();
+ clusterBuckets.forEach(function(pts,gi){
+  instanced(innerGeo,leafMats[gi],pts);});
+ var leafGeo=leafClusterGeometry();
+ leafBuckets.forEach(function(pts,gi){
+  var im=instanced(leafGeo,leafCardMats[gi],pts);
+  if(im)im.castShadow=false; /* alpha cards would cast square shadows */
+ });
+ /* pines: tall trunk + stacked dark cones */
+ instanced(new THREE.CylinderGeometry(0.13,0.3,4.6,8),barkMat,
+  pineTrees.map(function(p){return[p.x,2.3*p.sc,p.z,p.yaw,p.sc]}));
+ [0,1,2,3].forEach(function(layer){
+  instanced(new THREE.ConeGeometry(1.85-layer*0.38,2.3,11),leafMats[(layer+2)%leafGreens.length],
+   pineTrees.map(function(p){return[p.x,(3.4+layer*1.25)*p.sc,p.z,p.yaw+layer,p.sc,p.sc]}));});
+ /* palms: leaning segmented trunk + drooping fronds + coconuts */
+ var palmSegs=[],fronds=[],nuts=[];
+ palmTrees.forEach(function(p){
+  var lean=0.16+rnd(p.seed)*0.14,dir=p.yaw;
+  for(var sg=0;sg<5;sg++){
+   var off=Math.pow(sg/4,1.6)*1.5*p.sc;
+   palmSegs.push([p.x+Math.cos(dir)*off,(0.65+sg*1.18)*p.sc,p.z+Math.sin(dir)*off,
+    -dir,p.sc,p.sc,0,-lean]);}
+  var topX=p.x+Math.cos(dir)*1.5*p.sc,topY=6.15*p.sc,topZ=p.z+Math.sin(dir)*1.5*p.sc;
+  var nf=quality()==='low'?7:11;
+  for(var fi=0;fi<nf;fi++){var fa=fi/nf*6.28+rnd(p.seed+fi);
+   fronds.push([topX+Math.cos(fa)*1.45*p.sc,topY+(0.32-Math.abs(Math.sin(fi*2.3))*0.4)*p.sc,
+    topZ+Math.sin(fa)*1.45*p.sc,-fa,p.sc,p.sc,0,-(1.95+rnd(fi+p.seed)*0.35),0.32*p.sc]);}
+  for(var ni=0;ni<4;ni++)nuts.push([topX+(rnd(p.seed*3+ni)-0.5)*0.55,topY-0.32*p.sc,
+   topZ+(rnd(p.seed*5+ni)-0.5)*0.55,0,p.sc]);
+ });
+ instanced(new THREE.CylinderGeometry(0.15,0.24,1.35,8),barkMat,palmSegs);
+ instanced(new THREE.ConeGeometry(0.34,3.4,6),leafMats[3],fronds);
+ instanced(new THREE.SphereGeometry(0.17,9,8),smat(0x7c4a21,0.85),nuts);
  /* grass patches + flowers */
  var grassPts=[];for(var gx=-235;gx<=235;gx+=17)for(var gz=-235;gz<=235;gz+=23){
   if(coords.some(function(c){return Math.abs(gx-c)<14||Math.abs(gz-c)<14}))continue;
@@ -8871,12 +9214,25 @@ function step(dt){
   if(d2<36){var d=Math.sqrt(d2)||1;x+=dx/d*2.2;z+=dz/d*2.2;}
   p.g.position.set(x,0,z);
   p.g.rotation.y=p.vertical?(p.dir>0?Math.PI:0):(p.dir>0?-Math.PI/2:Math.PI/2);
-  var s=Math.sin(now*7+p.phase)*0.55;
-  p.aL.rotation.x=s;p.aR.rotation.x=-s;p.lL.rotation.x=-s;p.lR.rotation.x=s;
-  if(p.eL){p.eL.rotation.x=-0.35-Math.max(0,-s)*0.7;p.eR.rotation.x=-0.35-Math.max(0,s)*0.7;
-   p.kL.rotation.x=Math.max(0,s)*0.85;p.kR.rotation.x=Math.max(0,-s)*0.85;
-   p.body.position.y=Math.abs(Math.cos(now*7+p.phase))*0.055;
-   p.body.rotation.z=Math.sin(now*7+p.phase)*0.045;p.head.rotation.y=Math.sin(now*0.7+p.phase)*0.35;}
+  /* natural gait: stride freq from speed, opposite arm swing, knee bend in
+     swing phase, ankle roll, hip sway/yaw, double-bob, slight forward lean */
+  p.gait=(p.gait||p.phase)+dt*(2.1+p.speed*2.7);
+  var s=Math.sin(p.gait),c=Math.cos(p.gait);
+  p.lL.rotation.x=s*0.58;p.lR.rotation.x=-s*0.58;
+  p.kL.rotation.x=-Math.max(0,Math.sin(p.gait-0.7))*0.95;
+  p.kR.rotation.x=-Math.max(0,Math.sin(p.gait+Math.PI-0.7))*0.95;
+  if(p.fL){p.fL.rotation.x=-s*0.32+Math.max(0,c)*0.18;
+          p.fR.rotation.x=s*0.32+Math.max(0,-c)*0.18;}
+  p.aL.rotation.x=-s*0.5;p.aR.rotation.x=s*0.5;
+  p.aL.rotation.z=0.09;p.aR.rotation.z=-0.09;
+  if(p.eL){p.eL.rotation.x=0.32+Math.max(0,-s)*0.55;
+           p.eR.rotation.x=0.32+Math.max(0,s)*0.55;
+   p.body.position.y=Math.abs(Math.sin(p.gait))*0.045;
+   p.body.rotation.z=s*0.035;p.body.rotation.y=s*0.07;
+   p.body.rotation.x=0.045;
+   p.head.rotation.y=-s*0.05+Math.sin(now*0.45+p.phase)*0.22;
+   p.head.rotation.x=Math.sin(p.gait*2)*0.03;}
+  if(p.mixer)p.mixer.update(dt);
  });
  traffic.forEach(function(t){
   t.pos+=t.dir*t.speed*dt;if(t.pos>240)t.pos=-240;if(t.pos<-240)t.pos=240;
@@ -9018,7 +9374,7 @@ function open(){
  people=[];traffic=[];buildings=[];ramps=[];remotes={};resetCar();
  myId=newWorldId();syncState={writing:false,lastOk:0,lastErr:'',fails:0,staleSeen:{}};
  buildCity();
- camera.position.set(me.x,7,me.z+14);
+ camera.position.set(me.x+Math.sin(me.heading)*14,7,me.z+Math.cos(me.heading)*14); /* behind the car, not in front of it */
  running=true;last=performance.now();
  raf=requestAnimationFrame(loop);
  syncOut();syncIn();
