@@ -1339,9 +1339,12 @@
       }
       window.__apexShowLoginIfNeeded = showIfNeeded;
       async function logout() {
+        const race = (pr) => Promise.race([Promise.resolve(pr).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
         try { sessionStorage.removeItem(GUEST_KEY); } catch (e) {}
-        if (currentUser) { try { await syncPlayerProfile(currentUser, false); } catch (e) {} }
-        if (auth && currentUser) { try { await auth.signOut(); } catch (e) {} }
+        if (currentUser) { try { await race(syncPlayerProfile(currentUser, false)); } catch (e) {} }
+        if (auth && currentUser) { try { await race(auth.signOut()); } catch (e) {} }
+        try { Object.keys(localStorage).filter(k => k.startsWith('firebase:authUser')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+        try { Object.keys(sessionStorage).filter(k => k.startsWith('firebase:authUser')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
         currentUser = null;
         window.APEX_PLAYER = null;
         updatePlayerUI();
