@@ -615,11 +615,11 @@ function goRight(){if(state==='run'&&lane<2){prevLane=lane;lane++;}}
 function goLeft(){if(state==='run'&&lane>0){prevLane=lane;lane--;}}
 function jump(){
  if(state!=='run'||powers.jetpack>0)return;
- if(grounded){vy=powers.shoes>0?13.5:10.2;grounded=false;sliding=0;SFX.jump();}
+ if(grounded){vy=powers.shoes>0?12.0:9.6;grounded=false;sliding=0;SFX.jump();}
 }
 function slide(){
  if(state!=='run'||powers.jetpack>0)return;
- if(!grounded){vy=Math.min(vy,-16);}
+ if(!grounded){vy=Math.min(vy,-18);}
  sliding=0.75;SFX.slide();
 }
 addEventListener('keydown',e=>{
@@ -777,7 +777,7 @@ function animate(){
    if(grounded&&support>py+1.2){lane=prevLane;support=supportHeight();stumble(false);}
    if(!grounded||py>support+0.02){
     const wasAir=!grounded;
-    vy-=27*dt;py+=vy*dt;grounded=false;
+    vy-=38*dt;py+=vy*dt;grounded=false;
     if(py<=support&&vy<=0){py=support;vy=0;grounded=true;if(wasAir)landSquash=0.16;}
    }else{py=support;grounded=true;}
   }
