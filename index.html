@@ -7354,6 +7354,24 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        },function(err){listenerError('בקשות הצטרפות',err)});
    }catch(e){console.log('[friends] subscribe error',e)}
  }
+ function withTimeout(promise,ms,step){
+   return Promise.race([promise,new Promise(function(_,rej){
+     setTimeout(function(){var e=new Error('timeout:'+step);e.code='timeout';e.step=step;rej(e)},ms)})]);
+ }
+ async function stepRetry(step,fn){
+   console.log('[friends] step',step);
+   status('שולח בקשה... ('+step+')');
+   try{return await withTimeout(fn(),8000,step)}
+   catch(e){
+     console.log('[friends] step failed',step,e);
+     if(e&&e.code==='timeout'){
+       console.log('[friends] step retry',step);
+       status('נתקע ב־'+step+', מנסה שוב...');
+       return await withTimeout(fn(),8000,step);
+     }
+     throw e;
+   }
+ }
  async function sendRequest(){
    if(!myKey){status('צריך חשבון כדי להוסיף חברים 🔐','#fbbf24');return}
    var raw=normName(addInput.value);
@@ -7368,14 +7386,14 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      else status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');
      return;
    }
-   status('מחפש את '+raw+'...');
+   var step='חיפוש שם';
    try{
      try{
-       var dirSnap=await db().collection('usernames').doc(toKey).get();
+       var dirSnap=await stepRetry('חיפוש שם',function(){return db().collection('usernames').doc(toKey).get()});
        if(!dirSnap.exists&&encodeURIComponent(toKey)!==toKey)
-         dirSnap=await db().collection('usernames').doc(encodeURIComponent(toKey)).get();
+         dirSnap=await stepRetry('חיפוש שם',function(){return db().collection('usernames').doc(encodeURIComponent(toKey)).get()});
        if(!dirSnap.exists){
-         var q=await db().collection('usernames').where('key','==',toKey).limit(1).get();
+         var q=await stepRetry('חיפוש שם',function(){return db().collection('usernames').where('key','==',toKey).limit(1).get()});
          if(!q.empty)dirSnap=q.docs[0];
        }
        if(!dirSnap.exists){
@@ -7390,21 +7408,48 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        console.log('[friends] directory lookup error',dirErr);
        status('לא הצליח לבדוק את השם ('+(dirErr.code||dirErr.message||dirErr)+') — שולח בכל זאת...','#fbbf24');
      }
-     status('שולח בקשה ל־'+raw+'...');
      var ref=db().collection('friendLinks').doc(pairId(myKey,toKey));
-     var snap=await ref.get();
-     if(snap.exists){
-       var d=snap.data()||{};
-       if(d.status==='accepted')status('אתם כבר חברים ✅','#4ade80');
-       else if(normKey(d.from)===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
-       else status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');
-       return;
-     }
      var names={};names[myKey]=myName;names[toKey]=raw;
-     await ref.set({users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()});
-     addInput.value='';
-     status('הבקשה נשלחה ל־'+raw+' 📨 הוא יראה אותה בבקשות הנכנסות ב־FRIENDS','#4ade80');
-   }catch(e){console.log('[friends] send error',e);status('לא הצליח לשלוח: '+(e.code||e.message||e),'#f87171')}
+     var payload={users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()};
+     step='כתיבת בקשה';
+     var wrote=false;
+     try{
+       var result=await stepRetry('כתיבת בקשה',function(){
+         return db().runTransaction(async function(tx){
+           var snap=await tx.get(ref);
+           if(snap.exists){
+             var d=snap.data()||{};
+             if(d.status==='accepted')return 'accepted';
+             if(normKey(d.from)===myKey)return 'already-sent';
+             return 'incoming';
+           }
+           tx.set(ref,payload);
+           return 'sent';
+         });
+       });
+       wrote=true;
+       if(result==='accepted'){status('אתם כבר חברים ✅','#4ade80');return}
+       if(result==='already-sent'){status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');return}
+       if(result==='incoming'){status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');return}
+     }catch(txErr){
+       console.log('[friends] transaction failed, fallback set',txErr);
+       status('מנסה דרך אחרת... (כתיבת בקשה)');
+       await stepRetry('כתיבת בקשה',function(){return ref.set(payload,{merge:true})});
+       wrote=true;
+     }
+     if(wrote){
+       addInput.value='';
+       status('הבקשה נשלחה ל־'+raw+' 📨 הוא יראה אותה בבקשות הנכנסות ב־FRIENDS','#4ade80');
+       console.log('[friends] step done','sent',toKey);
+     }
+   }catch(e){
+     console.log('[friends] send error',e);
+     var where=(e&&e.step)||step;
+     if(e&&e.code==='timeout')
+       status('נתקע בשלב "'+where+'" ⏳ בדוק אינטרנט ונסה שוב','#f87171');
+     else
+       status('לא הצליח לשלוח בשלב "'+where+'": '+(e.code||e.message||e),'#f87171');
+   }
  }
  function ensurePartyCode(cb){
    var st=window.__apexFriendsParty;
