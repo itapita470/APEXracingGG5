@@ -783,6 +783,16 @@
         <label class="text-sm font-black text-white">🔊 ווליום סאונדים
           <input id="sfxVolume" type="range" min="0" max="100" value="90" class="w-full mt-1" />
         </label>
+        <div>
+          <div class="text-sm font-black text-white mb-1">🎮 איכות גרפיקה <span id="gfxFps" class="text-[#00d2ff] font-mono-tech text-xs"></span></div>
+          <div class="grid grid-cols-4 gap-1.5" id="gfxQualityPicker">
+            <button data-gfx="low" class="gfx-btn btn-race p-2 cut-corner-sm border-2 border-zinc-800 bg-zinc-900/70 text-white font-black text-[11px]">נמוכה</button>
+            <button data-gfx="medium" class="gfx-btn btn-race p-2 cut-corner-sm border-2 border-zinc-800 bg-zinc-900/70 text-white font-black text-[11px]">בינונית</button>
+            <button data-gfx="high" class="gfx-btn btn-race p-2 cut-corner-sm border-2 border-zinc-800 bg-zinc-900/70 text-white font-black text-[11px]">גבוהה</button>
+            <button data-gfx="auto" class="gfx-btn btn-race p-2 cut-corner-sm border-2 border-zinc-800 bg-zinc-900/70 text-white font-black text-[11px]">אוטומטי</button>
+          </div>
+          <div class="text-[11px] font-bold text-zinc-400 mt-1">אוטומטי מכוון ל־60 FPS גם במכשיר חלש. נמוכה = הכי מהיר.</div>
+        </div>
       </div>
       <button id="btnSettingsOk" class="btn-race w-full mt-6 py-3.5 bg-[#ff4d00] text-white font-black text-lg border-b-4 border-[#9a2d00]">OK</button>
     </div>
@@ -2524,6 +2534,55 @@
         traffic: []
       };
 
+      /* ===== איכות גרפיקה: נמוכה/בינונית/גבוהה/אוטומטי (60 FPS גם במכשיר חלש) ===== */
+      const GFX_LEVELS = {
+        low:    { label: 'נמוכה',  pixelRatio: 0.65, drawDist: 120, fogMul: 2.0, particles: false, scenery: 0.35, poles: 0.5, trafficMax: 2 },
+        medium: { label: 'בינונית', pixelRatio: 1,    drawDist: 180, fogMul: 1.3, particles: true,  scenery: 0.65, poles: 0.8, trafficMax: 3 },
+        high:   { label: 'גבוהה',  pixelRatio: 2,    drawDist: 260, fogMul: 1,   particles: true,  scenery: 1,    poles: 1,   trafficMax: 3 }
+      };
+      const GFX_ORDER = ['low', 'medium', 'high'];
+      let gfxMode = 'auto';
+      try { gfxMode = (typeof saveData !== 'undefined' && saveData.gfxQuality) || localStorage.getItem('apex_gfx_quality') || 'auto'; } catch (e) {}
+      if (!GFX_LEVELS[gfxMode] && gfxMode !== 'auto') gfxMode = 'auto';
+      let gfxEffective = gfxMode === 'auto' ? 'medium' : gfxMode;
+      window.__apexQuality = Object.assign({ mode: gfxMode, level: gfxEffective, fps: 0 }, GFX_LEVELS[gfxEffective]);
+      function gfxPixelRatio() {
+        const cap = GFX_LEVELS[gfxEffective].pixelRatio;
+        return Math.min(window.devicePixelRatio || 1, cap);
+      }
+      function applyQuality() {
+        const q = GFX_LEVELS[gfxEffective];
+        window.__apexQuality = Object.assign(window.__apexQuality || {}, { mode: gfxMode, level: gfxEffective }, q);
+        state.dpr = gfxPixelRatio();
+        if (typeof renderer !== 'undefined' && renderer) {
+          renderer.setPixelRatio(state.dpr);
+          renderer.setSize(state.width, state.height, false);
+          try { renderer.capabilities && scene && scene.traverse(o => { const m = o.material; const mats = Array.isArray(m) ? m : (m ? [m] : []); mats.forEach(mm => { if (mm.map) mm.map.anisotropy = gfxEffective === 'low' ? 1 : gfxEffective === 'medium' ? 4 : 8; }); }); } catch (e) {}
+        }
+        if (typeof camera !== 'undefined' && camera) { camera.far = q.drawDist; camera.updateProjectionMatrix(); }
+        if (typeof scene !== 'undefined' && scene && scene.fog) scene.fog.density = (window.__apexFogBase || 0.0048) * q.fogMul;
+        if (state.screen !== 'MENU') {
+          if (typeof sceneryMeshes !== 'undefined') sceneryMeshes.forEach((m, i) => { m.visible = (i % 10) / 10 < q.scenery; });
+          if (typeof poleMeshes !== 'undefined') poleMeshes.forEach((m, i) => { m.visible = (i % 10) / 10 < q.poles; });
+          if (typeof speedLineMeshes !== 'undefined') speedLineMeshes.forEach(m => { if (!q.particles) m.visible = false; });
+        }
+        if (!q.particles && window.__apexSmoke) window.__apexSmoke.visible = false;
+        document.querySelectorAll('.gfx-btn').forEach(b => {
+          const on = b.dataset.gfx === gfxMode;
+          b.classList.toggle('border-[#ff4d00]', on);
+          b.classList.toggle('bg-[#ff4d00]/15', on);
+          b.classList.toggle('border-zinc-800', !on);
+        });
+      }
+      function setGfxMode(mode) {
+        gfxMode = mode;
+        gfxEffective = mode === 'auto' ? 'medium' : mode;
+        try { localStorage.setItem('apex_gfx_quality', mode); } catch (e) {}
+        try { if (typeof saveData !== 'undefined') { saveData.gfxQuality = mode; if (typeof persistSave === 'function') persistSave(); } } catch (e) {}
+        applyQuality();
+      }
+      window.__apexSetGfxMode = setGfxMode;
+
       let useWebGL = false;
       let fallbackCtx = null;
       let scene, camera, renderer; window.__apexGetScene=function(){return scene}; window.__apexGetState=function(){return state};
@@ -3846,7 +3905,7 @@
         if (!useWebGL || !scene) return;
         const skyHex = saveData.selectedMap === 'CITY' ? '#87b5d6' : cur.skyMid;
         scene.background = new THREE.Color(skyHex);
-        scene.fog = new THREE.FogExp2(skyHex, saveData.selectedMap === 'CITY' ? 0.0048 : 0.0082);
+        window.__apexFogBase = saveData.selectedMap === 'CITY' ? 0.0048 : 0.0082; scene.fog = new THREE.FogExp2(skyHex, window.__apexFogBase * ((window.__apexQuality && window.__apexQuality.fogMul) || 1));
         matRoad.color.set(saveData.selectedMap === 'CITY' ? '#ffffff' : cur.roadColor);
         matShoulder.color.set(saveData.selectedMap === 'CITY' ? '#ffffff' : cur.shoulderColor);
         matCurb.color.set(saveData.selectedMap === 'CITY' ? '#d4d8df' : cur.curbColor);
@@ -4362,7 +4421,7 @@
 
         const difficulty = Math.min(1, state.distance / 1500);
         // תנועה צפופה יותר מעט אך תמיד משאירה לפחות נתיב אחד פתוח למעבר
-        const count = difficulty > 0.25 ? (Math.random() < 0.65 ? 3 : 2) : 2;
+        const count = Math.min((window.__apexQuality && window.__apexQuality.trafficMax) || 3, difficulty > 0.25 ? (Math.random() < 0.65 ? 3 : 2) : 2);
 
         for (let i = 0; i < count; i++) {
           const lane = lanes[i];
@@ -4975,7 +5034,7 @@
           state.player.x += Math.sin(state.player.crashTimer * 7) * dt * 1.6 * Math.exp(-state.player.crashTimer * 1.5);
           scrollEnvironment(state.player.speed * dt);
           if (window.__apexSmoke) {
-            window.__apexSmoke.visible = true;
+            window.__apexSmoke.visible = !!(window.__apexQuality && window.__apexQuality.particles);
             window.__apexSmoke.position.set(state.player.x, 0.55, -0.4);
             window.__apexSmoke.children.forEach(puff => {
               const t = (state.player.crashTimer * 0.55 + puff.userData.phase) % 1.8;
@@ -5494,7 +5553,7 @@
                 p.x += (p.x < t.x ? -1 : 1) * 0.9;
                 state.shakeTime = 0.35; state.shakeIntensity = 0.45;
                 if (navigator.vibrate) navigator.vibrate(80);
-                if (window.__apexSmoke) window.__apexSmoke.visible = true;
+                if (window.__apexSmoke) window.__apexSmoke.visible = !!(window.__apexQuality && window.__apexQuality.particles);
                 const hc = document.getElementById('hornCooldown');
                 if (hc) { hc.textContent = '💥 פגיעה קלה! הפגוש נשבר'; hc.classList.remove('hidden'); setTimeout(() => hc.classList.add('hidden'), 1800); }
                 return;
@@ -5589,7 +5648,7 @@
         }
         for (const sl of speedLineMeshes) {
           sl.position.z += stepZ * 1.85;
-          sl.visible = state.isBoosting || state.player.speed > 45;
+          sl.visible = !!(window.__apexQuality && window.__apexQuality.particles) && (state.isBoosting || state.player.speed > 45) && (window.__apexQuality.level !== 'medium' || speedLineMeshes.indexOf(sl) % 2 === 0);
           if (sl.position.z > 4) {
             sl.position.z = -55 - Math.random() * 25;
           }
@@ -5761,6 +5820,7 @@
             poleMeshes.forEach(m => { m.visible = true; });
             sceneryMeshes.forEach(m => { m.visible = true; });
             speedLineMeshes.forEach(m => { m.visible = true; });
+            applyQuality();
             state.traffic.forEach(t => { if (t.mesh) t.mesh.visible = true; });
             state.trafficLights.forEach(tl => { if (tl.mesh) tl.mesh.visible = true; });
             applyMapTheme();
@@ -5944,7 +6004,7 @@
       function handleResize() {
         state.width = window.innerWidth;
         state.height = window.innerHeight;
-        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.dpr = gfxPixelRatio();
         canvas.width = Math.floor(state.width * state.dpr);
         canvas.height = Math.floor(state.height * state.dpr);
         if (useWebGL && renderer && camera) {
@@ -5960,8 +6020,10 @@
 
       let lastTime = performance.now();
       function loop(now) {
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        const rawDtMs = now - lastTime;
+        const dt = Math.min(0.05, Math.max(0.001, rawDtMs / 1000));
         lastTime = now;
+        if (window.__apexGfxTick) window.__apexGfxTick(now, rawDtMs);
 
         update(dt);
         render();
@@ -5969,8 +6031,33 @@
         requestAnimationFrame(loop);
       }
 
+      /* מד FPS + אוטומטי: יורד מתחת ל־50, עולה מעל 58 לאורך זמן, עם קירור נגד קפיצות */
+      let gfxFpsEma = 60, gfxEvalAt = performance.now() + 2000, gfxCooldownUntil = 0, gfxGoodEvals = 0;
+      const gfxFpsEl = document.getElementById('gfxFps');
+      document.querySelectorAll('.gfx-btn').forEach(b => b.addEventListener('click', () => setGfxMode(b.dataset.gfx)));
+      setInterval(() => {
+        if (gfxFpsEl) gfxFpsEl.textContent = '· ' + Math.round(gfxFpsEma) + ' FPS' + (gfxMode === 'auto' ? ' (אוטומטי: ' + GFX_LEVELS[gfxEffective].label + ')' : '');
+      }, 500);
+      window.__apexGfxTick = function(now, rawDtMs) {
+        if (rawDtMs > 0 && rawDtMs < 250) {
+          const fps = 1000 / rawDtMs;
+          gfxFpsEma += (fps - gfxFpsEma) * 0.05;
+          window.__apexQuality.fps = gfxFpsEma;
+        }
+        if (gfxMode !== 'auto' || state.screen !== 'PLAYING' || now < gfxEvalAt) return;
+        gfxEvalAt = now + 2000;
+        if (now < gfxCooldownUntil) return;
+        const idx = GFX_ORDER.indexOf(gfxEffective);
+        if (gfxFpsEma < 50 && idx > 0) {
+          gfxEffective = GFX_ORDER[idx - 1]; gfxGoodEvals = 0; gfxCooldownUntil = now + 4000; applyQuality();
+        } else if (gfxFpsEma > 58 && idx < GFX_ORDER.length - 1) {
+          if (++gfxGoodEvals >= 2) { gfxEffective = GFX_ORDER[idx + 1]; gfxGoodEvals = 0; gfxCooldownUntil = now + 4000; applyQuality(); }
+        } else gfxGoodEvals = 0;
+      };
+
       window.addEventListener('resize', handleResize);
       handleResize();
+      applyQuality();
       syncMenuUI();
       resetGame(false);
       requestAnimationFrame(loop);
