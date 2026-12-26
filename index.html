@@ -770,6 +770,28 @@
     <div id="friendsPlayers" style="display:flex;flex-direction:column;gap:8px">
       <div style="font-size:13px;font-weight:800;color:#94a3b8">צור Party או הצטרף עם קוד כדי לשחק עם חבר 🏁</div>
     </div>
+    <h3 style="font-size:15px;font-weight:900;margin:18px 0 8px">➕ הוסף חבר</h3>
+    <div style="background:rgba(2,10,24,.65);border:2px solid rgba(56,189,248,.45);border-radius:16px;padding:12px">
+      <div id="friendsGuestMsg" style="display:none;font-size:13px;font-weight:800;color:#fbbf24;line-height:1.5">צריך חשבון כדי להוסיף חברים 🔐<br><span style="color:#bae6fd">צא מהאורח והתחבר עם שם משתמש, ואז תוכל לשלוח ולקבל בקשות חברות.</span></div>
+      <div id="friendsAddRow" style="display:flex;gap:7px">
+        <input id="friendsAddName" type="text" dir="auto" maxlength="24" placeholder="שם המשתמש של החבר" style="flex:1;min-width:0;background:#020617;border:2px solid #38bdf8;border-radius:12px;padding:10px;color:#fff;font-weight:900;outline:none" />
+        <button id="btnFriendsAdd" class="btn-race" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:900;cursor:pointer">שלח בקשה 📨</button>
+      </div>
+      <div id="friendsReqStatus" style="font-size:12px;font-weight:800;color:#bae6fd;margin-top:8px;line-height:1.4"></div>
+      <div id="friendsInviteBanner"></div>
+    </div>
+    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">📨 בקשות נכנסות</h3>
+    <div id="friendsIncoming" style="display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:800;color:#94a3b8">אין בקשות חדשות</div>
+    </div>
+    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">👥 החברים שלי</h3>
+    <div id="friendsList" style="display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:800;color:#94a3b8">עוד אין חברים — שלח בקשה למעלה 👆</div>
+    </div>
+    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">⏳ בקשות ששלחתי</h3>
+    <div id="friendsOutgoing" style="display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:800;color:#94a3b8">לא שלחת בקשות</div>
+    </div>
     <h3 style="font-size:15px;font-weight:900;margin:18px 0 8px">🎧 Voice Chat</h3>
     <div style="background:rgba(2,10,24,.65);border:2px solid rgba(0,210,255,.55);border-radius:16px;padding:12px">
       <div style="display:flex;gap:8px">
@@ -7006,6 +7028,197 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    }catch(e){el.style.display='none'}
  }
  setInterval(upd,250);upd();
+})();
+</script>
+<script>
+/* ===== Friend requests + friends list + party invites (Firestore friendLinks/partyInvites) ===== */
+(function(){
+ function $(id){return document.getElementById(id)}
+ var addInput=$('friendsAddName'),drawer=$('friendsDrawer');
+ if(!addInput||!drawer)return;
+ var myKey=null,myName=null,subKey=null,links=[],invite=null;
+ var unsubLinks=null,unsubInvite=null,popupShownFor=0;
+ function identity(){var u=window.APEX_PLAYER;
+   if(u&&!u.guest&&u.username&&String(u.username).trim()&&u.username!=='אורח')
+     return{name:String(u.username).trim(),key:String(u.username).trim().toLowerCase()};
+   return null}
+ function db(){return window.__apexDb||null}
+ function pairId(a,b){return [a,b].sort().map(function(k){return encodeURIComponent(k)}).join('__')}
+ function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+ function status(msg,color){var el=$('friendsReqStatus');if(el){el.textContent=msg||'';el.style.color=color||'#bae6fd'}}
+ function otherKey(l){return l.users&&l.users[0]===myKey?l.users[1]:(l.users?l.users[0]:'')}
+ function otherName(l){var k=otherKey(l);return (l.names&&l.names[k])||k}
+ function btn(act,id,key,label,bg){return '<button class="btn-race" data-friend-act="'+act+'" data-friend-id="'+esc(id)+'" data-friend-key="'+esc(key)+'" style="background:'+bg+';color:#fff;border:none;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:900;cursor:pointer">'+label+'</button>'}
+ function row(l,buttons){
+   var name=otherName(l),initial=esc(String(name).slice(0,2).toUpperCase());
+   return '<div style="display:flex;align-items:center;gap:10px;background:rgba(30,41,59,.75);border:1.5px solid rgba(56,189,248,.45);border-radius:14px;padding:9px 11px">'
+    +'<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#0ea5e9);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex-shrink:0">'+initial+'</div>'
+    +'<div style="flex:1;min-width:0;font-weight:900;font-size:14px" dir="auto">'+esc(name)+'</div>'
+    +'<div style="display:flex;gap:6px;flex-shrink:0">'+buttons+'</div></div>';
+ }
+ function empty(t){return '<div style="font-size:13px;font-weight:800;color:#94a3b8">'+t+'</div>'}
+ function setList(id,html){var el=$(id);if(el&&el.__lastHtml!==html){el.__lastHtml=html;el.innerHTML=html}}
+ function render(){
+   var guest=!myKey;
+   var gm=$('friendsGuestMsg'),ar=$('friendsAddRow');
+   if(gm)gm.style.display=guest?'block':'none';
+   if(ar)ar.style.display=guest?'none':'flex';
+   var incoming=links.filter(function(l){return l.status==='pending'&&l.from!==myKey});
+   var outgoing=links.filter(function(l){return l.status==='pending'&&l.from===myKey});
+   var friends=links.filter(function(l){return l.status==='accepted'});
+   setList('friendsIncoming',guest?empty('התחבר עם חשבון כדי לראות בקשות 🔐')
+     :incoming.length?incoming.map(function(l){return row(l,btn('accept',l.id,otherKey(l),'אשר ✅','#16a34a')+btn('decline',l.id,otherKey(l),'דחה ❌','#dc2626'))}).join('')
+     :empty('אין בקשות חדשות'));
+   setList('friendsList',guest?empty('התחבר עם חשבון כדי לראות חברים 🔐')
+     :friends.length?friends.map(function(l){return row(l,btn('inviteParty',l.id,otherKey(l),'הזמן ל־Party 🎉','#2563eb')+btn('remove',l.id,otherKey(l),'הסר','#334155'))}).join('')
+     :empty('עוד אין חברים — שלח בקשה למעלה 👆'));
+   setList('friendsOutgoing',guest?empty('—')
+     :outgoing.length?outgoing.map(function(l){return row(l,'<span style="font-size:12px;font-weight:900;color:#fbbf24">ממתין ⏳</span>'+btn('cancel',l.id,otherKey(l),'ביטול','#334155'))}).join('')
+     :empty('לא שלחת בקשות'));
+   var fb=$('btnFriends');
+   if(fb)fb.textContent='👥 FRIENDS'+(incoming.length?' ('+incoming.length+')':'');
+   /* party invite banner inside drawer */
+   var banner=$('friendsInviteBanner'),bhtml='';
+   if(invite&&invite.code){
+     bhtml='<div style="margin-top:10px;background:rgba(22,163,74,.2);border:2px solid #22c55e;border-radius:14px;padding:10px;text-align:center">'
+      +'<div style="font-weight:900;font-size:14px">🎉 <span dir="auto">'+esc(invite.fromName||invite.from||'חבר')+'</span> מזמין אותך ל־Party!</div>'
+      +'<div style="display:flex;gap:7px;margin-top:8px;justify-content:center">'
+      +btn('joinInvite','','','הצטרף 🎉','#16a34a')+btn('dismissInvite','','','סגור','#334155')+'</div></div>';
+   }
+   setList('friendsInviteBanner',bhtml);
+   window.__apexFriendsList=friends.map(function(l){return{key:otherKey(l),name:otherName(l)}});
+ }
+ function showInvitePopup(){
+   if(!invite||!invite.code||popupShownFor===invite.t)return;
+   popupShownFor=invite.t;
+   var old=$('apexPartyInvitePopup');if(old)old.remove();
+   var p=document.createElement('div');p.id='apexPartyInvitePopup';
+   p.style.cssText='position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:460;background:#0b1e3f;color:#fff;border:3px solid #22c55e;border-radius:18px;padding:16px 20px;font-weight:900;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6);font-family:Arial,sans-serif';
+   p.innerHTML='🎉 <span dir="auto">'+esc(invite.fromName||invite.from||'חבר')+'</span> מזמין אותך ל־Party!<br>'
+    +'<button class="btn-race" data-friend-act="joinInvite" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:10px 18px;font-size:15px;font-weight:900;cursor:pointer;margin:10px 4px 0">הצטרף 🎉</button>'
+    +'<button class="btn-race" data-friend-act="dismissInvite" style="background:#334155;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:900;cursor:pointer;margin:10px 4px 0">סגור</button>';
+   document.body.appendChild(p);
+ }
+ function clearInvite(deleteDoc){
+   var p=$('apexPartyInvitePopup');if(p)p.remove();
+   if(deleteDoc&&myKey&&db()){try{db().collection('partyInvites').doc(encodeURIComponent(myKey)).delete()}catch(e){}}
+   invite=null;render();
+ }
+ function subscribe(){
+   var id=identity(),key=id?id.key:null;
+   if(key===subKey){if(id)myName=id.name;return}
+   if(key&&!db())return; /* server still loading, retry on next poll */
+   subKey=key;myKey=key;myName=id?id.name:null;links=[];invite=null;popupShownFor=0;
+   if(unsubLinks){try{unsubLinks()}catch(e){}unsubLinks=null}
+   if(unsubInvite){try{unsubInvite()}catch(e){}unsubInvite=null}
+   var p=$('apexPartyInvitePopup');if(p)p.remove();
+   render();
+   if(!myKey)return;
+   try{
+     unsubLinks=db().collection('friendLinks').where('users','array-contains',myKey)
+       .onSnapshot(function(snap){
+         links=snap.docs.map(function(d){var v=d.data()||{};v.id=d.id;return v})
+           .filter(function(l){return l.users&&l.users.length===2});
+         render();
+       },function(err){console.log('[friends] links error',err);status('שגיאת שרת חברים: '+(err.code||err.message||err),'#f87171')});
+     unsubInvite=db().collection('partyInvites').doc(encodeURIComponent(myKey))
+       .onSnapshot(function(snap){
+         var d=snap.exists?snap.data():null;
+         if(d&&d.code&&d.from!==myKey&&Date.now()-(d.t||0)<10*60*1000){invite=d;render();showInvitePopup()}
+         else{invite=null;var pp=$('apexPartyInvitePopup');if(pp)pp.remove();render()}
+       },function(err){console.log('[friends] invite error',err)});
+   }catch(e){console.log('[friends] subscribe error',e)}
+ }
+ async function sendRequest(){
+   if(!myKey){status('צריך חשבון כדי להוסיף חברים 🔐','#fbbf24');return}
+   var raw=addInput.value.trim();
+   if(!raw){addInput.focus();return}
+   var toKey=raw.toLowerCase();
+   if(toKey===myKey){status('אי אפשר להוסיף את עצמך 😅','#fbbf24');return}
+   if(!db()){status('השרת עוד נטען, נסה שוב בעוד רגע','#fbbf24');return}
+   var existing=links.filter(function(l){return otherKey(l)===toKey})[0];
+   if(existing){
+     if(existing.status==='accepted')status('אתם כבר חברים ✅','#4ade80');
+     else if(existing.from===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
+     else status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');
+     return;
+   }
+   status('שולח בקשה ל־'+raw+'...');
+   try{
+     var ref=db().collection('friendLinks').doc(pairId(myKey,toKey));
+     var snap=await ref.get();
+     if(snap.exists){
+       var d=snap.data()||{};
+       if(d.status==='accepted')status('אתם כבר חברים ✅','#4ade80');
+       else if(d.from===myKey)status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');
+       else status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');
+       return;
+     }
+     var names={};names[myKey]=myName;names[toKey]=raw;
+     await ref.set({users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()});
+     addInput.value='';
+     status('הבקשה נשלחה ל־'+raw+' 📨 אם השם מדויק, הוא יראה אותה בבקשות הנכנסות','#4ade80');
+   }catch(e){console.log('[friends] send error',e);status('לא הצליח לשלוח: '+(e.code||e.message||e),'#f87171')}
+ }
+ function ensurePartyCode(cb){
+   var st=window.__apexFriendsParty;
+   if(st&&st.code)return cb(st.code);
+   var b=$('btnPartyCreate');if(b)b.click();
+   var tries=0;
+   var iv=setInterval(function(){
+     var s=window.__apexFriendsParty;
+     if(s&&s.code){clearInterval(iv);cb(s.code)}
+     else if(++tries>30){clearInterval(iv);cb(null)}
+   },200);
+ }
+ async function inviteFriend(friendKey,friendName){
+   if(!myKey||!db()){status('השרת עוד נטען, נסה שוב בעוד רגע','#fbbf24');return}
+   status('יוצר Party ומזמין את '+friendName+'...');
+   ensurePartyCode(async function(code){
+     if(!code){status('לא הצליח ליצור Party, נסה שוב','#f87171');return}
+     try{
+       await db().collection('partyInvites').doc(encodeURIComponent(friendKey))
+         .set({code:code,from:myKey,fromName:myName,t:Date.now()});
+       status('הזמנה נשלחה ל־'+friendName+' 🎉 קוד Party: '+code,'#4ade80');
+     }catch(e){console.log('[friends] invite error',e);status('לא הצליח להזמין: '+(e.code||e.message||e),'#f87171')}
+   });
+ }
+ function onAction(act,id,key){
+   if(act==='joinInvite'){
+     if(!invite||!invite.code)return;
+     var code=invite.code;clearInvite(true);
+     window.__partyJoinCode=code;
+     if(window.__apexFriendsClose)window.__apexFriendsClose();
+     var b=$('btnPartyJoin');if(b)b.click();
+     return;
+   }
+   if(act==='dismissInvite'){clearInvite(true);return}
+   if(!myKey||!db()||!id)return;
+   var ref=db().collection('friendLinks').doc(id);
+   var link=links.filter(function(l){return l.id===id})[0];
+   if(act==='accept'){
+     var names=(link&&link.names)||{};names[myKey]=myName;
+     ref.update({status:'accepted',names:names,t:Date.now()})
+       .then(function(){status('עכשיו אתם חברים 🎉','#4ade80')})
+       .catch(function(e){status('לא הצליח לאשר: '+(e.code||e.message||e),'#f87171')});
+   }else if(act==='decline'||act==='cancel'||act==='remove'){
+     ref.delete().catch(function(e){status('שגיאה: '+(e.code||e.message||e),'#f87171')});
+   }else if(act==='inviteParty'){
+     inviteFriend(key,link?otherName(link):key);
+   }
+ }
+ drawer.addEventListener('click',function(e){
+   var b=e.target&&e.target.closest?e.target.closest('[data-friend-act]'):null;
+   if(b)onAction(b.getAttribute('data-friend-act'),b.getAttribute('data-friend-id'),b.getAttribute('data-friend-key'));
+ });
+ document.addEventListener('click',function(e){
+   var b=e.target&&e.target.closest?e.target.closest('#apexPartyInvitePopup [data-friend-act]'):null;
+   if(b)onAction(b.getAttribute('data-friend-act'),'','');
+ });
+ $('btnFriendsAdd').onclick=sendRequest;
+ addInput.addEventListener('keydown',function(e){if(e.key==='Enter')sendRequest();e.stopPropagation()});
+ window.addEventListener('apex:login',function(){subKey=null;subscribe()});
+ setInterval(subscribe,1000);subscribe();render();
 })();
 </script>
 </body>
