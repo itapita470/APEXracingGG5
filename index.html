@@ -6839,9 +6839,9 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
  var partyPrivacy=window.__apexPartyPrivacyPref||'invite',directJoin=false;
  try{if(act.trim()==='2'){var __pt=myPaint();
    try{var __snap=await ref.get();var __d=(__snap&&__snap.data&&__snap.data())||{};if(__d.privacy)partyPrivacy=__d.privacy}catch(e){}
-   if(partyPrivacy==='joinable'){directJoin=true;
+   if(partyPrivacy==='joinable'||window.__partyInvitedCode===code){directJoin=true;window.__partyInvitedCode=null;
      await ref.set({players:{[myId]:myEntry(false)},requests:{[myId]:firebase.firestore.FieldValue.delete()}},{merge:true});
-     show('🎉 הצטרפת ל-Party '+code+' (Joinable)');
+     show('🎉 הצטרפת ל-Party '+code);
    }else{
      await ref.set({requests:{[myId]:{car:carName(),carId:carId(),color:__pt.color,paintOverride:__pt.paintOverride,shopEquipped:__pt.shopEquipped,skinHood:__pt.skinHood,plateText:__pt.plateText||null,plateOn:!!__pt.plateOn,username:myUsername(),dead:false,t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');
    }
@@ -7025,7 +7025,9 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
   console.log('[party] snapshot',ids.map(function(i){return i+(i===myId?'(me)':'')+' car='+(pl[i].carId||pl[i].car)+' ready='+!!pl[i].ready+' age='+Math.round((__now-(pl[i].t||0))/1000)+'s'}).join(' | '));
   var el=document.getElementById('privPlayers');if(el){var __html='שחקנים ב-Party:<br>'+ids.map(function(i){return (i===myId?'👤 אתה: ':'👥 חבר: ')+playerLabel(pl[i].username,i)+' · '+(pl[i].car||'')+(pl[i].plateText?' · 🪪 <b dir="ltr">'+String(pl[i].plateText).replace(/[<>&"']/g,'')+'</b>':'')+(pl[i].ready?' · <b style="color:#4ade80">✅ READY</b>':' · <span style="color:#fbbf24">⏳ לא מוכן</span>')}).join('<br>');if(el.__lastHtml!==__html){el.__lastHtml=__html;el.innerHTML=__html}}
   if(d.privacy)partyPrivacy=d.privacy;window.__apexPartyPlayers=pl;window.__apexFriendsParty={code:code,approved:true,isHost:isHost,myId:myId,host:d.host||null,privacy:partyPrivacy};
-if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(partyPrivacy==='joinable'){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,plateText:reqs[rid].plateText||null,plateOn:!!reqs[rid].plateOn,username:reqs[rid].username||null,dead:!!reqs[rid].dead,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});var __old=document.getElementById('req_'+rid);if(__old)__old.remove();return}if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:450;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,plateText:reqs[rid].plateText||null,plateOn:!!reqs[rid].plateOn,username:reqs[rid].username||null,dead:!!reqs[rid].dead,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
+if(d.host===myId){window.__apexHandledReqs=window.__apexHandledReqs||{};Object.keys(reqs).forEach(function(rid){
+if(pl[rid]||Date.now()-(reqs[rid].t||0)>10*60*1000){var __rp=document.getElementById('req_'+rid);if(__rp)__rp.remove();try{ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true})}catch(e){}return}
+if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0))return;if(partyPrivacy==='joinable'){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,plateText:reqs[rid].plateText||null,plateOn:!!reqs[rid].plateOn,username:reqs[rid].username||null,dead:!!reqs[rid].dead,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});var __old=document.getElementById('req_'+rid);if(__old)__old.remove();return}if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:450;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){window.__apexHandledReqs[rid]=reqs[rid].t||Date.now();rb.remove();ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,plateText:reqs[rid].plateText||null,plateOn:!!reqs[rid].plateOn,username:reqs[rid].username||null,dead:!!reqs[rid].dead,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){window.__apexHandledReqs[rid]=reqs[rid].t||Date.now();rb.remove();ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});};});}
   var other=ids.filter(function(i){return i!==myId}).sort(function(a,b){return (pl[b].t||0)-(pl[a].t||0)})[0];if(!other){window.__apexGhostData=null;if(started||window.__apexMyReady){started=false;window.__apexPartyStarted=false;var __scr0=window.__apexGetState?window.__apexGetState().screen:'';if(__scr0==='MENU'||__scr0==='GAMEOVER'){window.__apexMyReady=false;var __ps0=document.getElementById('privStatus');if(__ps0)__ps0.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';console.log('[party] friend left - ready reset')}}}
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started&&(window.__apexGetState?window.__apexGetState().screen:'MENU')==='MENU'){started=true;window.__apexPartyStarted=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other||window.__apexGhostData.carId!==__gd.carId){console.log('[party] friend car',__gd.carId,__gd.car);try{var __fid0=ghostResolveCarId(__gd);if(window.__apexLoadCarModel&&!(window.__apexCarModels&&window.__apexCarModels[__fid0]))window.__apexLoadCarModel(__fid0)}catch(e){}}window.__apexGhostData=__gd;}
@@ -7595,18 +7597,18 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(partyPrivacy==='joi
      status('לא הצליח לשלוח בקשה: '+(e.code||e.message||e),'#f87171')}
  }
  async function approveJoinReq(){
-   if(!joinReq||!myKey||!db())return;
+   if(!joinReq||!myKey||!db())return;window.__apexHandledJoinReqT=joinReq.t||Date.now();
    var code=myPartyCode()||joinReq.code,from=joinReq.from,fromName=joinReq.fromName||from;
    try{
      await db().collection('partyInvites').doc(encodeURIComponent(from))
-       .set({code:code,from:myKey,fromName:myName,t:Date.now()});
+       .set({code:code,from:myKey,fromName:myName,approved:true,t:Date.now()});
      status('אישרת את '+fromName+' ✅ נשלחה לו הזמנה להצטרף 🎉','#4ade80');
    }catch(e){console.log('[friends] approve join error',e);
      status('לא הצליח לאשר: '+(e.code||e.message||e),'#f87171')}
    clearJoinReq(true);
  }
  async function declineJoinReq(){
-   if(!joinReq||!myKey||!db())return;
+   if(!joinReq||!myKey||!db())return;window.__apexHandledJoinReqT=joinReq.t||Date.now();
    var from=joinReq.from,fromName=joinReq.fromName||from;
    clearJoinReq(true);
    status('דחית את הבקשה של '+fromName,'#fbbf24');
@@ -7691,6 +7693,9 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(partyPrivacy==='joi
            clearJoinReq(true);return;
          }
          if(!d.code||myPartyCode()!==d.code){joinReq=null;render();return}
+         if(window.__apexHandledJoinReqT&&d.t<=window.__apexHandledJoinReqT){clearJoinReq(true);return}
+         var __pl=window.__apexPartyPlayers||{};var __inParty=Object.keys(__pl).some(function(i){return __pl[i]&&__pl[i].username&&d.fromName&&String(__pl[i].username).toLowerCase()===String(d.fromName).toLowerCase()});
+         if(__inParty){clearJoinReq(true);return}
          joinReq=d;render();showJoinPopup();
        },function(err){listenerError('בקשות הצטרפות',err)});
    }catch(e){console.log('[friends] subscribe error',e)}
@@ -7960,7 +7965,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(partyPrivacy==='joi
    if(act==='joinInvite'){
      if(!invite||!invite.code)return;
      var code=invite.code;clearInvite(true);
-     window.__partyJoinCode=code;
+     window.__partyJoinCode=code;window.__partyInvitedCode=code;
      if(window.__apexFriendsClose)window.__apexFriendsClose();
      var b=$('btnPartyJoin');if(b)b.click();
      return;
