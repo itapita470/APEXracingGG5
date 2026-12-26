@@ -390,6 +390,19 @@
       #lobbyPanel { grid-template-columns: minmax(0,1fr) minmax(0,220px) !important; }
       #lobbySide { grid-column: 1 / -1 !important; }
     }
+    /* בלי רווח אנכי: כל העמודות באותו גובה, כפתורי המפות נמתחים לגובה עמודת המצבים */
+    #lobbyPanel { align-items: stretch !important; }
+    #lobbyMaps, #lobbyModes { display: flex !important; flex-direction: column !important; height: 100%; }
+    #mapPicker { flex: 1 1 auto; align-items: stretch !important; }
+    #lobbyPanel .map-btn { height: auto !important; min-height: 56px !important; display: flex !important; flex-direction: column !important; }
+    #lobbyPanel .map-btn > div:first-child { flex: 1 1 auto; height: auto !important; min-height: 28px; display: flex; }
+    #lobbyPanel .map-btn .map-art { flex: 1 1 auto; height: 100% !important; min-height: 28px; }
+    #gameModePicker { flex: 1 1 auto; }
+    #lobbyPanel .gamemode-btn { flex: 1 1 0; height: auto !important; }
+    #lobbyPanel .mode-split { height: 100% !important; }
+    #lobbySide { height: 100%; align-content: stretch !important; grid-template-rows: auto 1fr 1fr auto; }
+    #lobbySide #btnInvite, #lobbySide #btnPrivate, #lobbyPartyRow > button { height: 100%; }
+    #lobbyPartyRow { align-items: stretch !important; }
   </style>
 </head>
 <body class="relative">
