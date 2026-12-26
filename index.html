@@ -6349,13 +6349,13 @@ function show(t){box.classList.remove('hidden');box.innerHTML=t}
 window.__apexShowPartyCode=function(code){try{
  var b=document.getElementById('apexPartyCodeBadge');
  if(!b){b=document.createElement('div');b.id='apexPartyCodeBadge';b.dir='ltr';b.title='לחץ להעתקת הקוד';
-  b.style.cssText='position:fixed;left:12px;top:12px;z-index:250;cursor:pointer;pointer-events:auto;text-align:center;padding:8px 18px 10px;border-radius:16px;background:linear-gradient(135deg,#0ea5e9,#2563eb 55%,#1d4ed8);border:3px solid #7dd3fc;box-shadow:0 6px 24px rgba(37,99,235,.65),0 0 18px rgba(56,189,248,.55);color:#fff;font-family:Arial,sans-serif;user-select:none;transition:transform .25s ease;transform-origin:top left';
+  b.style.cssText='position:fixed;left:12px;top:84px;z-index:250;cursor:pointer;pointer-events:auto;text-align:center;padding:8px 18px 10px;border-radius:16px;background:linear-gradient(135deg,#0ea5e9,#2563eb 55%,#1d4ed8);border:3px solid #7dd3fc;box-shadow:0 6px 24px rgba(37,99,235,.65),0 0 18px rgba(56,189,248,.55);color:#fff;font-family:Arial,sans-serif;user-select:none;transition:transform .25s ease;transform-origin:top left';
   b.innerHTML='<div id="apexPartyCodeLabel" style="font-size:13px;font-weight:900;letter-spacing:2px;color:#bae6fd">\u{1F389} PARTY CODE</div><div id="apexPartyCodeText" style="font-size:44px;line-height:1.05;font-weight:900;letter-spacing:4px;color:#fff;text-shadow:0 2px 0 #1e40af,0 0 14px rgba(125,211,252,.9)"></div><div style="font-size:11px;font-weight:800;color:#dbeafe">\u{1F4CB} לחץ להעתקה</div>';
   b.onclick=function(){var c=b.getAttribute('data-code')||'';if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c);var l=document.getElementById('apexPartyCodeLabel');if(l){l.textContent='\u2713 \u05D4\u05D5\u05E2\u05EA\u05E7: '+c;setTimeout(function(){l.innerHTML='\u{1F389} PARTY CODE'},1600)}};
   document.body.appendChild(b);
   setInterval(function(){try{var scr=window.__apexGetState?window.__apexGetState().screen:'';b.style.transform=(scr==='PLAYING')?'scale(.82)':'scale(1)'}catch(e){}},500);
  }
- b.setAttribute('data-code',code);
+ b.style.top='84px';b.setAttribute('data-code',code);
  var t=document.getElementById('apexPartyCodeText');if(t)t.textContent=code;
  b.style.display='block';
 }catch(e){}};
