@@ -747,63 +747,106 @@
   <!-- FRIENDS drawer (Fortnite-style, ESC in lobby only) -->
   <button id="btnFriends" title="חברים" class="btn-race fixed top-[76px] right-[64px] z-50 h-11 px-3 bg-sky-600/95 border-2 border-sky-300 text-white text-sm font-black flex items-center justify-center" style="border-radius:12px">👥 FRIENDS</button>
   <div id="friendsOverlay" style="display:none;position:fixed;inset:0;z-index:390;background:rgba(2,6,18,.62);backdrop-filter:blur(2px)"></div>
-  <aside id="friendsDrawer" dir="rtl" style="position:fixed;top:0;right:0;height:100dvh;width:min(360px,92vw);z-index:400;transform:translateX(110%);transition:transform .28s ease;background:linear-gradient(180deg,#0b1e3f,#071228 60%,#040b1c);border-left:3px solid #38bdf8;box-shadow:-12px 0 40px rgba(0,0,0,.6);color:#fff;font-family:Arial,sans-serif;padding:16px;overflow-y:auto">
-    <div style="display:flex;align-items:center;justify-content:space-between">
-      <h2 style="font-size:24px;font-weight:900;margin:0">👥 FRIENDS</h2>
-      <button id="btnFriendsClose" class="btn-race" style="background:#1e293b;color:#fff;border:2px solid #38bdf8;border-radius:10px;width:38px;height:38px;font-size:17px;font-weight:900;cursor:pointer">✕</button>
+  <aside id="friendsDrawer" dir="ltr" style="position:fixed;top:0;right:0;height:100dvh;width:min(380px,94vw);z-index:400;transform:translateX(110%);transition:transform .28s ease;background:linear-gradient(180deg,#3a3f52,#2e3245 55%,#262a3b);border-left:1px solid rgba(255,255,255,.14);border-radius:22px 0 0 22px;box-shadow:-14px 0 44px rgba(0,0,0,.65);color:#fff;font-family:Arial,sans-serif;padding:14px 16px 22px;overflow-y:auto">
+    <!-- Fortnite Social top tabs -->
+    <div style="display:flex;align-items:center;gap:8px;background:rgba(20,22,34,.55);border-radius:18px;padding:6px">
+      <button id="btnSocialTabPeople" title="Social" style="flex:1;background:#e8eaf2;color:#22263a;border:none;border-radius:14px;height:44px;font-size:20px;font-weight:900;cursor:pointer">👥</button>
+      <button id="btnSocialTabChat" title="Voice Chat" style="flex:1;background:transparent;color:#fff;border:none;border-radius:14px;height:44px;font-size:20px;font-weight:900;cursor:pointer">💬</button>
+      <button id="btnSocialTabSettings" title="הגדרות" style="flex:1;background:rgba(255,255,255,.08);color:#fff;border:2px solid rgba(240,171,252,.75);border-radius:14px;height:44px;font-size:20px;font-weight:900;cursor:pointer">⚙️</button>
+      <button id="btnSocialTabMenu" title="תפריט" style="flex:1;background:transparent;color:#fff;border:none;border-radius:14px;height:44px;font-size:20px;font-weight:900;cursor:pointer">☰</button>
+      <div id="socialMyAvatar" title="אני" style="width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#a78bfa);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex-shrink:0;position:relative">ME<span style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#22c55e;border:2px solid #2e3245"></span></div>
+      <button id="btnFriendsClose" class="btn-race" title="סגור (ESC)" style="background:rgba(255,255,255,.1);color:#fff;border:none;border-radius:12px;width:38px;height:44px;font-size:16px;font-weight:900;cursor:pointer;flex-shrink:0">✕</button>
     </div>
-    <div style="font-size:12px;font-weight:800;color:#bae6fd;margin:4px 0 14px">ESC סוגר · רק בלובי</div>
-    <div style="background:rgba(14,116,233,.18);border:2px solid rgba(56,189,248,.6);border-radius:16px;padding:12px;text-align:center">
+    <h2 style="font-size:34px;font-weight:900;margin:16px 2px 4px;letter-spacing:.2px">Social</h2>
+    <div style="font-size:11px;font-weight:800;color:#aeb4c8;margin:0 2px 12px">ESC סוגר · רק בלובי</div>
+    <!-- Party | Game cards -->
+    <div style="display:flex;gap:8px">
+      <div style="flex:1.25;background:#4a4f68;border-radius:16px;padding:11px 12px;display:flex;gap:10px;align-items:center;min-width:0">
+        <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">👥</div>
+        <div style="min-width:0"><div style="font-size:17px;font-weight:900">Party</div>
+        <div id="socialPartyCardSub" style="font-size:12px;font-weight:800;color:#c6cbdd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Just you</div></div>
+      </div>
+      <div style="flex:1;background:rgba(255,255,255,.07);border-radius:16px;padding:11px 12px;display:flex;gap:10px;align-items:center;min-width:0">
+        <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">🏎️</div>
+        <div style="min-width:0"><div style="font-size:17px;font-weight:900">Game</div>
+        <div id="socialGameCardSub" style="font-size:12px;font-weight:800;color:#aeb4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Not in a game yet</div></div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px">
+      <div style="font-size:15px;font-weight:900">Party: Invite only 🔒 <span style="color:#aeb4c8">⌄</span></div>
+      <div style="font-size:13px;font-weight:800;color:#d7dbe8">Reporting off</div>
+    </div>
+    <div id="friendsPlayers" style="display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:13px;font-weight:800;color:#aeb4c8">צור Party או הצטרף עם קוד כדי לשחק עם חבר 🏁</div>
+    </div>
+    <!-- Party code + actions (all existing functions kept) -->
+    <div style="background:rgba(20,22,34,.45);border-radius:16px;padding:12px;margin-top:12px;text-align:center">
       <div id="friendsPartyStatus" style="font-size:13px;font-weight:900;color:#dbeafe">עוד לא ב־Party</div>
-      <div id="friendsPartyCode" dir="ltr" style="font-size:40px;font-weight:900;letter-spacing:4px;line-height:1.15;text-shadow:0 2px 0 #1e40af">-----</div>
+      <div id="friendsPartyCode" dir="ltr" style="font-size:38px;font-weight:900;letter-spacing:4px;line-height:1.15;text-shadow:0 2px 0 #1e40af">-----</div>
       <button id="btnFriendsInvite" class="btn-race" style="width:100%;background:#16a34a;color:#fff;border:none;border-radius:12px;padding:11px;font-size:15px;font-weight:900;cursor:pointer">📋 הזמן חבר — העתק קוד</button>
       <div style="display:flex;gap:7px;margin-top:9px">
         <button id="btnFriendsCreate" class="btn-race" style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:12px;padding:10px 4px;font-size:13px;font-weight:900;cursor:pointer">➕ יצירת Party</button>
         <button id="btnFriendsLeave" class="btn-race" style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:12px;padding:10px 4px;font-size:13px;font-weight:900;cursor:pointer">🚪 עזוב Party</button>
       </div>
       <div style="display:flex;gap:7px;margin-top:9px">
-        <input id="friendsJoinCode" type="text" dir="ltr" maxlength="8" placeholder="קוד Party" style="flex:1;min-width:0;background:#020617;border:2px solid #38bdf8;border-radius:12px;padding:10px;color:#fff;font-weight:900;text-align:center;text-transform:uppercase;outline:none" />
+        <input id="friendsJoinCode" type="text" dir="ltr" maxlength="8" placeholder="קוד Party" style="flex:1;min-width:0;background:#1c1f2e;border:2px solid rgba(255,255,255,.25);border-radius:12px;padding:10px;color:#fff;font-weight:900;text-align:center;text-transform:uppercase;outline:none" />
         <button id="btnFriendsJoin" class="btn-race" style="background:#f59e0b;color:#111827;border:none;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:900;cursor:pointer">הצטרף</button>
       </div>
-    </div>
-    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">שחקנים ב־Party</h3>
-    <div id="friendsPlayers" style="display:flex;flex-direction:column;gap:8px">
-      <div style="font-size:13px;font-weight:800;color:#94a3b8">צור Party או הצטרף עם קוד כדי לשחק עם חבר 🏁</div>
-    </div>
-    <h3 style="font-size:15px;font-weight:900;margin:18px 0 8px">➕ הוסף חבר</h3>
-    <div style="background:rgba(2,10,24,.65);border:2px solid rgba(56,189,248,.45);border-radius:16px;padding:12px">
-      <div id="friendsGuestMsg" style="display:none;font-size:13px;font-weight:800;color:#fbbf24;line-height:1.5">צריך חשבון כדי להוסיף חברים 🔐<br><span style="color:#bae6fd">צא מהאורח והתחבר עם שם משתמש, ואז תוכל לשלוח ולקבל בקשות חברות.</span></div>
-      <div id="friendsAddRow" style="display:flex;gap:7px">
-        <input id="friendsAddName" type="text" dir="auto" maxlength="24" placeholder="שם המשתמש של החבר" style="flex:1;min-width:0;background:#020617;border:2px solid #38bdf8;border-radius:12px;padding:10px;color:#fff;font-weight:900;outline:none" />
-        <button id="btnFriendsAdd" class="btn-race" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:900;cursor:pointer">שלח בקשה 📨</button>
-      </div>
-      <div id="friendsMyNameRow" style="display:none;align-items:center;gap:7px;margin-bottom:9px;background:rgba(14,116,233,.16);border:1.5px solid rgba(56,189,248,.5);border-radius:12px;padding:8px 10px">
-        <div style="flex:1;min-width:0;font-size:12px;font-weight:800;color:#bae6fd;line-height:1.4">השם שלך: <span id="friendsMyName" dir="auto" style="color:#fff;font-size:14px;font-weight:900"></span><br>ככה חברים מוסיפים אותך</div>
-        <button id="btnFriendsCopyName" class="btn-race" style="background:#2563eb;color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:900;cursor:pointer">📋 העתק</button>
-      </div>
-      <div id="friendsReqStatus" style="font-size:12px;font-weight:800;color:#bae6fd;margin-top:8px;line-height:1.4"></div>
       <div id="friendsInviteBanner"></div>
     </div>
-    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">📨 בקשות נכנסות</h3>
-    <div id="friendsIncoming" style="display:flex;flex-direction:column;gap:8px">
-      <div style="font-size:13px;font-weight:800;color:#94a3b8">אין בקשות חדשות</div>
+    <!-- Parties (friends in a Party, joinable) -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:20px 2px 6px">
+      <h3 style="font-size:21px;font-weight:900;margin:0">Parties</h3>
+      <div style="font-size:14px;font-weight:900;color:#d7dbe8">👥 <span id="friendsPartiesCount">0</span> ⌄</div>
     </div>
-    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">👥 החברים שלי</h3>
-    <div id="friendsList" style="display:flex;flex-direction:column;gap:8px">
-      <div style="font-size:13px;font-weight:800;color:#94a3b8">עוד אין חברים — שלח בקשה למעלה 👆</div>
+    <div id="friendsParties" style="display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:13px;font-weight:800;color:#aeb4c8">אין חברים ב־Party כרגע</div>
     </div>
-    <h3 style="font-size:15px;font-weight:900;margin:16px 0 8px">⏳ בקשות ששלחתי</h3>
-    <div id="friendsOutgoing" style="display:flex;flex-direction:column;gap:8px">
-      <div style="font-size:13px;font-weight:800;color:#94a3b8">לא שלחת בקשות</div>
+    <!-- Friends + add -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:20px 2px 6px">
+      <h3 style="font-size:21px;font-weight:900;margin:0">Friends</h3>
+      <button id="btnFriendsAddToggle" title="הוסף חבר" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:12px;width:46px;height:40px;font-size:18px;font-weight:900;cursor:pointer">👤+</button>
     </div>
-    <h3 style="font-size:15px;font-weight:900;margin:18px 0 8px">🎧 Voice Chat</h3>
-    <div style="background:rgba(2,10,24,.65);border:2px solid rgba(0,210,255,.55);border-radius:16px;padding:12px">
-      <div style="display:flex;gap:8px">
-        <button id="btnFriendsVoice" class="btn-race" style="flex:1;background:#334155;color:#fff;border:none;border-radius:12px;padding:11px 4px;font-size:14px;font-weight:900;cursor:pointer">🎤 הדלק Voice</button>
-        <button id="btnFriendsMute" class="btn-race" style="background:#f59e0b;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:900;cursor:pointer">🎤</button>
+    <div id="friendsAddWrap" style="display:none;background:rgba(20,22,34,.45);border-radius:16px;padding:12px;margin-bottom:10px">
+      <div id="friendsMyNameRow" style="display:none;align-items:center;gap:7px;margin-bottom:9px;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px">
+        <div style="flex:1;min-width:0;font-size:12px;font-weight:800;color:#c6cbdd;line-height:1.4">השם שלך: <span id="friendsMyName" dir="auto" style="color:#fff;font-size:14px;font-weight:900"></span><br>ככה חברים מוסיפים אותך</div>
+        <button id="btnFriendsCopyName" class="btn-race" style="background:#2563eb;color:#fff;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:900;cursor:pointer">📋 העתק</button>
       </div>
-      <div id="friendsVoiceMeterWrap" style="height:8px;background:#1e293b;border-radius:6px;margin-top:10px;overflow:hidden"><div id="friendsVoiceMeter" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#e6ff00,#ef4444);transition:width .06s"></div></div>
-      <div id="friendsVoiceStatus" style="font-size:12px;font-weight:800;color:#bae6fd;margin-top:8px;line-height:1.4">הצטרף ל־Party כדי לדבר עם החבר</div>
+      <div id="friendsGuestMsg" style="display:none;font-size:13px;font-weight:800;color:#fbbf24;line-height:1.5">צריך חשבון כדי להוסיף חברים 🔐<br><span style="color:#c6cbdd">צא מהאורח והתחבר עם שם משתמש, ואז תוכל לשלוח ולקבל בקשות חברות.</span></div>
+      <div id="friendsAddRow" style="display:flex;gap:7px">
+        <input id="friendsAddName" type="text" dir="auto" maxlength="24" placeholder="שם המשתמש של החבר" style="flex:1;min-width:0;background:#1c1f2e;border:2px solid rgba(255,255,255,.25);border-radius:12px;padding:10px;color:#fff;font-weight:900;outline:none" />
+        <button id="btnFriendsAdd" class="btn-race" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:900;cursor:pointer">שלח בקשה 📨</button>
+      </div>
+    </div>
+    <div id="friendsReqStatus" style="font-size:12px;font-weight:800;color:#bae6fd;margin:2px 2px 8px;line-height:1.4"></div>
+    <!-- Friend requests row + badge, expands -->
+    <button id="btnFriendsReqToggle" style="width:100%;display:flex;align-items:center;gap:12px;background:transparent;border:none;color:#fff;padding:8px 2px;cursor:pointer;text-align:left;font-family:Arial,sans-serif">
+      <span style="width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">👥</span>
+      <span style="flex:1;min-width:0"><span style="display:block;font-size:18px;font-weight:900">Friend requests</span>
+      <span id="friendsReqSub" style="display:block;font-size:13px;font-weight:800;color:#aeb4c8">אין בקשות חדשות</span></span>
+      <span id="friendsReqBadge" style="display:none;background:#eab308;color:#111827;border-radius:50%;width:30px;height:30px;align-items:center;justify-content:center;font-size:15px;font-weight:900;flex-shrink:0">0</span>
+      <span id="friendsReqChevron" style="font-size:20px;font-weight:900;color:#d7dbe8">›</span>
+    </button>
+    <div id="friendsIncomingWrap" style="display:none">
+      <div id="friendsIncoming" style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:13px;font-weight:800;color:#aeb4c8">אין בקשות חדשות</div>
+      </div>
+    </div>
+    <div id="friendsList" style="display:flex;flex-direction:column;gap:4px;margin-top:6px">
+      <div style="font-size:13px;font-weight:800;color:#aeb4c8">עוד אין חברים — לחץ 👤+ כדי להוסיף</div>
+    </div>
+    <h3 style="font-size:15px;font-weight:900;margin:18px 2px 6px">⏳ בקשות ששלחתי</h3>
+    <div id="friendsOutgoing" style="display:flex;flex-direction:column;gap:4px">
+      <div style="font-size:13px;font-weight:800;color:#aeb4c8">לא שלחת בקשות</div>
+    </div>
+    <h3 style="font-size:15px;font-weight:900;margin:18px 2px 6px">🎧 Voice Chat</h3>
+    <div style="background:rgba(20,22,34,.45);border-radius:16px;padding:12px">
+      <div style="display:flex;gap:8px">
+        <button id="btnFriendsVoice" class="btn-race" style="flex:1;background:#4a4f68;color:#fff;border:none;border-radius:12px;padding:11px 4px;font-size:14px;font-weight:900;cursor:pointer">🎧 הדלק Voice</button>
+        <button id="btnFriendsMute" class="btn-race" title="Mute" style="background:#b91c1c;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:900;cursor:pointer">🎤</button>
+      </div>
+      <div id="friendsVoiceMeterWrap" style="height:8px;background:#1c1f2e;border-radius:6px;margin-top:10px;overflow:hidden"><div id="friendsVoiceMeter" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#e6ff00,#ef4444);transition:width .06s"></div></div>
+      <div id="friendsVoiceStatus" style="font-size:12px;font-weight:800;color:#c6cbdd;margin-top:8px;line-height:1.4">הצטרף ל־Party כדי לדבר עם החבר</div>
     </div>
   </aside>
   <div id="fpsCounter" dir="ltr" style="display:none;position:fixed;top:124px;right:12px;z-index:49;pointer-events:none;background:rgba(0,0,0,.72);border:1.5px solid rgba(34,197,94,.7);border-radius:999px;padding:3px 12px;font-family:monospace;font-size:15px;font-weight:900;color:#4ade80;text-shadow:0 1px 2px #000;">60 FPS</div>
@@ -7148,24 +7191,35 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    else{codeEl.textContent='-----';statusEl.textContent='עוד לא ב־Party'}
    var ids=Object.keys(pl).filter(function(i){return Date.now()-(pl[i].t||0)<20000||(st&&i===st.myId)});
    ids.sort(function(a,b){var ah=(st&&st.host===a)?0:1,bh=(st&&st.host===b)?0:1;if(ah!==bh)return ah-bh;return a<b?-1:(a>b?1:0)});
+   /* Social cards */
+   var pc=$('socialPartyCardSub'),gc=$('socialGameCardSub');
+   if(pc)pc.textContent=(st&&st.code)?(ids.length>1?ids.length+' players · '+st.code:'Just you · '+st.code):'Just you';
+   if(gc)gc.textContent=screen()==='MENU'?'Not in a game yet':'In game 🏎️';
+   var vs0=window.__apexVoiceState?window.__apexVoiceState():null;
    var html;
-   if(!ids.length){html='<div style="font-size:13px;font-weight:800;color:#94a3b8">צור Party או הצטרף עם קוד כדי לשחק עם חבר 🏁</div>'}
+   if(!ids.length){html='<div style="font-size:13px;font-weight:800;color:#aeb4c8;padding:4px 2px">צור Party או הצטרף עם קוד כדי לשחק עם חבר 🏁</div>'}
    else html=ids.map(function(i){
      var p=pl[i],name=label(p.username,i),initial=esc(name.replace(/^PLAYER /,'P').slice(0,2).toUpperCase());
-     return '<div style="display:flex;align-items:center;gap:10px;background:rgba(30,41,59,.75);border:1.5px solid rgba(56,189,248,.45);border-radius:14px;padding:9px 11px">'
-      +'<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#0ea5e9,#2563eb);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex-shrink:0">'+initial+'</div>'
-      +'<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:14px" dir="auto">'+esc(name)+(st&&i===st.myId?' (אתה)':'')+(st&&st.host===i?' 👑':'')+'</div>'
-      +'<div style="font-size:11px;font-weight:800;color:#bae6fd">'+esc(p.car||'')+(p.plateText?' · 🪪 <span dir="ltr">'+esc(p.plateText)+'</span>':'')+'</div></div>'
-      +'<div style="font-size:12px;font-weight:900;color:'+(p.ready?'#4ade80':'#fbbf24')+'">'+(p.ready?'✅ READY':'⏳ לא מוכן')+'</div></div>';
+     var mine=st&&i===st.myId;
+     var btns=mine
+       ?'<button data-social-act="mute" title="Mute" style="background:'+(vs0&&vs0.on&&!vs0.muted?'#4a4f68':'#b91c1c')+';color:#fff;border:none;border-radius:12px;width:46px;height:44px;font-size:17px;cursor:pointer;flex-shrink:0">'+(vs0&&vs0.muted?'🔇':'🎤')+'</button>'
+        +'<button data-social-act="voice" title="Voice Chat" style="background:'+(vs0&&vs0.on?'#16a34a':'#4a4f68')+';color:#fff;border:none;border-radius:12px;width:46px;height:44px;font-size:17px;cursor:pointer;flex-shrink:0">🎧</button>'
+        +'<button data-social-act="menu" title="עוד" style="background:#4a4f68;color:#fff;border:none;border-radius:12px;width:46px;height:44px;font-size:17px;font-weight:900;cursor:pointer;flex-shrink:0">•••</button>'
+       :'<div style="font-size:12px;font-weight:900;color:'+(p.ready?'#4ade80':'#fbbf24')+';flex-shrink:0">'+(p.ready?'✅ READY':'⏳ לא מוכן')+'</div>';
+     return '<div style="display:flex;align-items:center;gap:11px;padding:7px 2px">'
+      +'<div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#2563eb);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;flex-shrink:0;position:relative">'+initial+'<span style="position:absolute;bottom:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #2e3245"></span></div>'
+      +'<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" dir="auto">'+esc(name)+(mine?' (אתה)':'')+(st&&st.host===i?' 👑':'')+'</div>'
+      +'<div style="font-size:13px;font-weight:800;color:#aeb4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.car||'APEX CUTTER')+(p.plateText?' · 🪪 <span dir="ltr">'+esc(p.plateText)+'</span>':'')+(mine?'':' · '+(p.ready?'✅ READY':'⏳ לא מוכן'))+'</div></div>'
+      +btns+'</div>';
    }).join('');
    if(list.__lastHtml!==html){list.__lastHtml=html;list.innerHTML=html}
    /* voice duplicate controls, synced labels/status/meter */
    var vs=window.__apexVoiceState?window.__apexVoiceState():null;
    var vb=$('btnFriendsVoice'),mb=$('btnFriendsMute'),vst=$('friendsVoiceStatus');
-   if(vs){vb.textContent=vs.on?'🎤 Voice דלוק ✅':'🎤 הדלק Voice';vb.style.background=vs.on?'#16a34a':'#334155';
+   if(vs){vb.textContent=vs.on?'🎧 Voice דלוק ✅':'🎧 הדלק Voice';vb.style.background=vs.on?'#16a34a':'#4a4f68';
      mb.textContent=vs.muted?'🔇':'🎤';mb.style.opacity=vs.on?'1':'.45';
      vst.textContent=vs.status||(vs.on?'🎤 המיקרופון דלוק':'כבוי');}
-   else{vb.textContent='🎤 הדלק Voice';vb.style.background='#334155';mb.textContent='🎤';mb.style.opacity='.45';
+   else{vb.textContent='🎧 הדלק Voice';vb.style.background='#4a4f68';mb.textContent='🎤';mb.style.opacity='.45';
      vst.textContent='הצטרף ל־Party כדי לדבר עם החבר';}
    var src=$('privVoiceMeter'),dst=$('friendsVoiceMeter');
    if(dst)dst.style.width=src?src.style.width:'0%';
@@ -7186,10 +7240,23 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  };
  $('btnFriendsVoice').onclick=function(){if(window.__apexVoiceToggle)window.__apexVoiceToggle();else alert('קודם הצטרף ל־Party 🎉');setTimeout(render,300)};
  $('btnFriendsMute').onclick=function(){if(window.__apexVoiceMuteToggle)window.__apexVoiceMuteToggle();setTimeout(render,100)};
+ /* Social top tabs + party-row buttons (all existing functions) */
+ drawer.addEventListener('click',function(e){
+   var b=e.target&&e.target.closest?e.target.closest('[data-social-act]'):null;
+   if(!b)return;
+   var act=b.getAttribute('data-social-act');
+   if(act==='mute')$('btnFriendsMute').click();
+   else if(act==='voice')$('btnFriendsVoice').click();
+   else if(act==='menu'){var v=$('friendsVoiceStatus');if(v)v.scrollIntoView({behavior:'smooth',block:'center'})}
+   setTimeout(render,150);
+ });
+ var tabChat=$('btnSocialTabChat');if(tabChat)tabChat.onclick=function(){var v=$('btnFriendsVoice');if(v)v.scrollIntoView({behavior:'smooth',block:'center'})};
+ var tabSet=$('btnSocialTabSettings');if(tabSet)tabSet.onclick=function(){setOpen(false);var b=$('btnSettings');if(b)b.click()};
+ var tabMenu=$('btnSocialTabMenu');if(tabMenu)tabMenu.onclick=function(){var v=$('btnFriendsAddToggle');if(v)v.scrollIntoView({behavior:'smooth',block:'center'})};
+ var tabPeople=$('btnSocialTabPeople');if(tabPeople)tabPeople.onclick=function(){drawer.scrollTop=0};
  setInterval(render,400);render();
 })();
 </script>
-
 <script>
 /* ===== Fortnite-style teammate HUD in race: right side, names + green bars ===== */
 (function(){
@@ -7270,17 +7337,18 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  function btn(act,id,key,label,bg){return '<button class="btn-race" data-friend-act="'+act+'" data-friend-id="'+esc(id)+'" data-friend-key="'+esc(key)+'" style="background:'+bg+';color:#fff;border:none;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:900;cursor:pointer">'+label+'</button>'}
  function row(l,buttons,sub){
    var name=otherName(l),initial=esc(String(name).slice(0,2).toUpperCase());
-   return '<div style="display:flex;align-items:center;gap:10px;background:rgba(30,41,59,.75);border:1.5px solid rgba(56,189,248,.45);border-radius:14px;padding:9px 11px">'
-    +'<div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#0ea5e9);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex-shrink:0">'+initial+'</div>'
-    +'<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:14px" dir="auto">'+esc(name)+'</div>'
-    +(sub?'<div style="font-size:11px;font-weight:800;margin-top:2px">'+sub+'</div>':'')+'</div>'
-    +'<div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">'+buttons+'</div></div>';
+   var pr=freshPresence(otherKey(l));
+   return '<div style="display:flex;align-items:center;gap:11px;padding:7px 2px">'
+    +'<div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#0ea5e9);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;flex-shrink:0;position:relative">'+initial+(pr?'<span style="position:absolute;bottom:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #2e3245"></span>':'')+'</div>'
+    +'<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" dir="auto">'+esc(name)+'</div>'
+    +(sub?'<div style="font-size:13px;font-weight:800;color:#aeb4c8;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+sub+'</div>':'')+'</div>'
+    +'<div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;max-width:46%">'+buttons+'</div></div>';
  }
  function freshPresence(key){var pr=presence[key];
    return (pr&&pr.inParty&&pr.partyCode&&Date.now()-(pr.t||0)<130000)?pr:null}
  function myPartyCode(){var st=window.__apexFriendsParty;
    return (st&&st.code&&st.approved)?st.code:null}
- function empty(t){return '<div style="font-size:13px;font-weight:800;color:#94a3b8">'+t+'</div>'}
+ function empty(t){return '<div style="font-size:13px;font-weight:800;color:#aeb4c8;padding:4px 2px">'+t+'</div>'}
  function setList(id,html){var el=$(id);if(el&&el.__lastHtml!==html){el.__lastHtml=html;el.innerHTML=html}}
  function reconcileSendStatus(){
    if(!pendingSend||!myKey)return;
@@ -7331,8 +7399,8 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    setList('friendsList',guest?empty('התחבר עם חשבון כדי לראות חברים 🔐')
      :friends.length?friends.map(function(l){
         var k=otherKey(l),pr=freshPresence(k),mine=myPartyCode();
-        var sub=pr?'<span style="color:#4ade80">🟢 ב־Party'+(pr.isHost?' 👑':'')+'</span>'
-                  :'<span style="color:#94a3b8">⚪ לא ב־Party</span>';
+        var sub=pr?'<span style="color:#4ade80;font-weight:900">Joinable</span> · 🟢 ב־Party'+(pr.isHost?' 👑':'')
+                  :'⚪ לא ב־Party';
         var btns=btn('inviteParty',l.id,k,'הזמן ל־Party 🎉','#2563eb');
         if(pr&&mine!==pr.partyCode){
           if(sentJoinReq[k]&&Date.now()-sentJoinReq[k]<10*60*1000)
@@ -7342,13 +7410,36 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
         btns+=btn('remove',l.id,k,'הסר','#334155');
         return row(l,btns,sub);
       }).join('')
-     :empty('עוד אין חברים — שלח בקשה למעלה 👆'));
+     :empty('עוד אין חברים — לחץ 👤+ כדי להוסיף'));
    setList('friendsOutgoing',guest?empty('—')
      :outgoing.length?outgoing.map(function(l){return row(l,'<span style="font-size:12px;font-weight:900;color:#fbbf24">ממתין ⏳</span>'+btn('cancel',l.id,otherKey(l),'ביטול','#334155'))}).join('')
      :empty('לא שלחת בקשות'));
    var fb=$('btnFriends');
    var badge=incoming.length+(joinReq?1:0);
    if(fb)fb.textContent='👥 FRIENDS'+(badge?' ('+badge+')':'');
+   /* Parties section: friends currently in a Party (Joinable) */
+   var partyFriends=friends.filter(function(l){return !!freshPresence(otherKey(l))});
+   var pcEl=$('friendsPartiesCount');if(pcEl)pcEl.textContent=partyFriends.length;
+   setList('friendsParties',guest?empty('התחבר עם חשבון כדי לראות Parties 🔐')
+     :partyFriends.length?partyFriends.map(function(l){
+        var k=otherKey(l),pr=freshPresence(k),mine=myPartyCode();
+        var sub='<span style="color:#4ade80;font-weight:900">Joinable</span> · Joinable Game - APEX CUTTER'+(pr.isHost?' 👑':'');
+        var btns='';
+        if(mine!==pr.partyCode){
+          if(sentJoinReq[k]&&Date.now()-sentJoinReq[k]<10*60*1000)
+            btns+='<span style="font-size:12px;font-weight:900;color:#fbbf24;align-self:center">ממתין לאישור ⏳</span>';
+          else btns+=btn('requestJoin',l.id,k,'בקש להצטרף 🙋','#7c3aed');
+        }
+        btns+=btn('inviteParty',l.id,k,'הזמן ל־Party 🎉','#2563eb');
+        return row(l,btns,sub);
+      }).join('')
+     :empty('אין חברים ב־Party כרגע'));
+   /* Friend requests badge + sub */
+   var rb=$('friendsReqBadge'),rs=$('friendsReqSub');
+   if(rb){rb.style.display=incoming.length?'flex':'none';rb.textContent=incoming.length}
+   if(rs)rs.textContent=incoming.length?(otherName(incoming[0])+(incoming.length>1?' + '+(incoming.length-1)+' others':'')):'אין בקשות חדשות';
+   var av=$('socialMyAvatar');
+   if(av&&myName&&av.__n!==myName){av.__n=myName;av.firstChild.textContent=String(myName).slice(0,2).toUpperCase()}
    /* party invite banner inside drawer */
    var banner=$('friendsInviteBanner'),bhtml='';
    if(invite&&invite.code){
@@ -7861,6 +7952,10 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    if(b)onAction(b.getAttribute('data-friend-act'),'','');
  });
  $('btnFriendsAdd').onclick=sendRequest;
+ var addToggle=$('btnFriendsAddToggle');
+ if(addToggle)addToggle.onclick=function(){var w=$('friendsAddWrap');if(!w)return;var open=w.style.display==='none'||!w.style.display;w.style.display=open?'block':'none';if(open&&addInput)addInput.focus()};
+ var reqToggle=$('btnFriendsReqToggle');
+ if(reqToggle)reqToggle.onclick=function(){var w=$('friendsIncomingWrap'),ch=$('friendsReqChevron');if(!w)return;var open=w.style.display==='none'||!w.style.display;w.style.display=open?'block':'none';if(ch)ch.textContent=open?'⌄':'›'};
  var copyNameBtn=$('btnFriendsCopyName');
  if(copyNameBtn)copyNameBtn.onclick=function(){
    if(!myName)return;
