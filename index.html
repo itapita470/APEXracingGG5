@@ -7104,7 +7104,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      return{name:normName(u.username),key:normKey(u.username),uid:u.uid||null};
    return null}
  function db(){return window.__apexDb||null}
- function pairId(a,b){return [a,b].sort().map(function(k){return encodeURIComponent(k)}).join('__')}
+ function pairId(a,b){return [a,b].sort().map(function(k){return String(k).replace(/\s+/g,'_')}).join('__')}
  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
  function status(msg,color){var el=$('friendsReqStatus');if(el){el.textContent=msg||'';el.style.color=color||'#bae6fd'}}
  function otherKey(l){if(!l.users)return '';return normKey(l.users[0])===myKey?normKey(l.users[1]):normKey(l.users[0])}
@@ -7413,30 +7413,8 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      var payload={users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()};
      step='כתיבת בקשה';
      var wrote=false;
-     try{
-       var result=await stepRetry('כתיבת בקשה',function(){
-         return db().runTransaction(async function(tx){
-           var snap=await tx.get(ref);
-           if(snap.exists){
-             var d=snap.data()||{};
-             if(d.status==='accepted')return 'accepted';
-             if(normKey(d.from)===myKey)return 'already-sent';
-             return 'incoming';
-           }
-           tx.set(ref,payload);
-           return 'sent';
-         });
-       });
-       wrote=true;
-       if(result==='accepted'){status('אתם כבר חברים ✅','#4ade80');return}
-       if(result==='already-sent'){status('כבר שלחת בקשה ל־'+raw+' ⏳','#fbbf24');return}
-       if(result==='incoming'){status(raw+' כבר שלח לך בקשה — אשר אותה למטה 📨','#fbbf24');return}
-     }catch(txErr){
-       console.log('[friends] transaction failed, fallback set',txErr);
-       status('מנסה דרך אחרת... (כתיבת בקשה)');
-       await stepRetry('כתיבת בקשה',function(){return ref.set(payload,{merge:true})});
-       wrote=true;
-     }
+     await stepRetry('כתיבת בקשה',function(){return ref.set(payload,{merge:true})});
+     wrote=true;
      if(wrote){
        addInput.value='';
        status('הבקשה נשלחה ל־'+raw+' 📨 הוא יראה אותה בבקשות הנכנסות ב־FRIENDS','#4ade80');
