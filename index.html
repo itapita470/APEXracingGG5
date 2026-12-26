@@ -7323,14 +7323,18 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    try{
      var legacyKey=String(id.name).trim().toLowerCase();
      var queryKeys=legacyKey&&legacyKey!==myKey?[myKey,legacyKey]:[myKey];
-     var unsubs=queryKeys.map(function(qk){
-       return db().collection('friendLinks').where('users','array-contains',qk)
-       .onSnapshot(function(snap){
-         snap.docs.forEach(function(d){var v=d.data()||{};v.id=d.id;
-           if(v.users&&v.users.length===2)linksById[d.id]=v;else delete linksById[d.id]});
-         links=Object.keys(linksById).map(function(k){return linksById[k]});
-         syncPresenceSubs();render();
-       },function(err){listenerError('בקשות',err)});
+     var unsubs=[];
+     queryKeys.forEach(function(qk){
+       ['rooms','friendLinks'].forEach(function(coll){
+         unsubs.push(db().collection(coll).where('users','array-contains',qk)
+         .onSnapshot(function(snap){
+           snap.docs.forEach(function(d){var v=d.data()||{};v.id=d.id;v._coll=coll;
+             if(coll==='rooms'&&v.type!=='friendLink')return;
+             if(v.users&&v.users.length===2)linksById[coll+'/'+d.id]=v;else delete linksById[coll+'/'+d.id]});
+           links=Object.keys(linksById).map(function(k){return linksById[k]});
+           syncPresenceSubs();render();
+         },function(err){listenerError('בקשות',err)}));
+       });
      });
      unsubLinks=function(){unsubs.forEach(function(u){try{u()}catch(e){}})};
      unsubInvite=db().collection('partyInvites').doc(encodeURIComponent(myKey))
@@ -7408,9 +7412,9 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        console.log('[friends] directory lookup error',dirErr);
        status('לא הצליח לבדוק את השם ('+(dirErr.code||dirErr.message||dirErr)+') — שולח בכל זאת...','#fbbf24');
      }
-     var ref=db().collection('friendLinks').doc(pairId(myKey,toKey));
+     var ref=db().collection('rooms').doc('friend_'+pairId(myKey,toKey));
      var names={};names[myKey]=myName;names[toKey]=raw;
-     var payload={users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()};
+     var payload={type:'friendLink',users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()};
      step='כתיבת בקשה';
      var wrote=false;
      await stepRetry('כתיבת בקשה',function(){return ref.set(payload,{merge:true})});
@@ -7465,8 +7469,8 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    if(act==='approveJoinReq'){approveJoinReq();return}
    if(act==='declineJoinReq'){declineJoinReq();return}
    if(!myKey||!db()||!id)return;
-   var ref=db().collection('friendLinks').doc(id);
    var link=links.filter(function(l){return l.id===id})[0];
+   var ref=db().collection(link&&link._coll?link._coll:(String(id).indexOf('friend_')===0?'rooms':'friendLinks')).doc(id);
    if(act==='accept'){
      var names=(link&&link.names)||{};names[myKey]=myName;
      ref.update({status:'accepted',names:names,t:Date.now()})
