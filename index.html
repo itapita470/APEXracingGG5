@@ -6615,7 +6615,7 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
    var tick=function(){if(!voice.on||!voice.analyser)return;voice.analyser.getByteTimeDomainData(data);
     var sum=0;for(var i=0;i<data.length;i++){var v=(data[i]-128)/128;sum+=v*v}
     var rms=Math.sqrt(sum/data.length);var pct=Math.min(100,Math.round(rms*420));
-    var bar=document.getElementById('privVoiceMeter');if(bar)bar.style.width=pct+'%';
+    var bar=document.getElementById('privVoiceMeter');if(bar)bar.style.width=pct+'%';window.__apexMicLevel=voice.muted?0:pct;
     if(rms>0.02&&!voice.micHeard){voice.micHeard=true;console.log('[voice] mic level OK')}
     voice.meterRaf=requestAnimationFrame(tick)};
    tick();
@@ -6633,7 +6633,7 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
   if(voice.stream)voice.stream.getTracks().forEach(function(t){pc.addTrack(t,voice.stream)});
   pc.onicecandidate=function(e){if(e.candidate){var c={candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex,session:voice.session};
    ref.update({['voiceCand.'+myId]:firebase.firestore.FieldValue.arrayUnion(c)}).catch(function(err){console.log('[voice] candidate write error',err)})}};
-  pc.ontrack=function(e){var au=document.getElementById('apexVoiceAudio');if(au&&e.streams&&e.streams[0]){au.srcObject=e.streams[0];
+  pc.ontrack=function(e){var au=document.getElementById('apexVoiceAudio');if(au&&e.streams&&e.streams[0]){au.srcObject=e.streams[0];try{var AC2=window.AudioContext||window.webkitAudioContext;if(AC2){var ctx2=new AC2();if(ctx2.state==='suspended')ctx2.resume();var an2=ctx2.createAnalyser();an2.fftSize=512;ctx2.createMediaStreamSource(e.streams[0]).connect(an2);var d2=new Uint8Array(an2.fftSize);(function rt(){if(!voice.pc)return;an2.getByteTimeDomainData(d2);var sm=0;for(var i2=0;i2<d2.length;i2++){var v2=(d2[i2]-128)/128;sm+=v2*v2}window.__apexRemoteVoiceLevel=Math.min(100,Math.round(Math.sqrt(sm/d2.length)*420));requestAnimationFrame(rt)})()}}catch(err){}
    var pr=au.play&&au.play();if(pr&&pr.catch)pr.catch(function(){var hear=document.getElementById('privVoiceHear');if(hear)hear.style.display='inline-block';voiceStatus('🔊 החבר מחובר — לחץ על הכפתור הירוק כדי לשמוע')})}};
   pc.onconnectionstatechange=function(){var st=pc.connectionState;console.log('[voice] pc state',st);
    if(st==='connected')voiceStatus('✅ מחובר — אפשר לדבר!');
@@ -6952,6 +6952,57 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  $('btnFriendsVoice').onclick=function(){if(window.__apexVoiceToggle)window.__apexVoiceToggle();else alert('קודם הצטרף ל־Party 🎉');setTimeout(render,300)};
  $('btnFriendsMute').onclick=function(){if(window.__apexVoiceMuteToggle)window.__apexVoiceMuteToggle();setTimeout(render,100)};
  setInterval(render,400);render();
+})();
+</script>
+
+<script>
+/* ===== Fortnite-style teammate HUD in race: right side, names + green bars ===== */
+(function(){
+ var el=document.createElement('div');el.id='apexTeammateHud';
+ el.style.cssText='position:fixed;top:18%;right:12px;z-index:120;width:190px;pointer-events:none;display:none;font-family:Arial,sans-serif;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7)';
+ document.body.appendChild(el);
+ function esc(t){return String(t==null?'':t).replace(/[<>&"']/g,'')}
+ function label(u,id){if(u)return u;var h=0,str=String(id||'guest');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return 'PLAYER '+(1000+(h%9000))}
+ var lastFriendDist=null,lastFriendT=0,friendKmh=0;
+ function row(color,name,kmh,frac,speaking,muted){
+   var pct=Math.max(3,Math.min(100,Math.round(frac*100)));
+   return '<div style="margin-bottom:9px">'
+    +'<div style="display:flex;align-items:center;gap:6px" dir="ltr">'
+    +'<span style="color:'+color+';font-size:13px;line-height:1">◆</span>'
+    +'<span dir="auto" style="color:'+(speaking?'#4ade80':'#fff')+';font-weight:900;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:125px">'+esc(name)+'</span>'
+    +(muted?'<span style="font-size:11px">🔇</span>':speaking?'<span style="font-size:11px">🎤</span>':'')
+    +'<span dir="ltr" style="margin-left:auto;color:#e2e8f0;font-weight:800;font-size:11px">'+Math.round(kmh)+' km/h</span></div>'
+    +'<div style="height:7px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);margin-top:2px">'
+    +'<div style="height:100%;width:'+pct+'%;background:'+(speaking?'#22ff88':'#39d353')+';transition:width .25s linear"></div></div></div>';
+ }
+ function upd(){
+   try{
+     var st=window.__apexGetState?window.__apexGetState():null;
+     var scr=st?st.screen:'';
+     var party=window.__apexFriendsParty,pl=window.__apexPartyPlayers||{};
+     var g=window.__apexGhostData;
+     if((scr!=='PLAYING'&&scr!=='PAUSED')||!party||!party.approved||!g){el.style.display='none';return}
+     var myId=party.myId,me=pl[myId]||{};
+     var myKmh=st&&st.player?Math.abs(st.player.speed||0)*3.6:0;
+     var now=Date.now();
+     if(typeof g.dist==='number'){
+       if(lastFriendDist!==null&&g.dist>=lastFriendDist&&now>lastFriendT){
+         var inst=(g.dist-lastFriendDist)/((now-lastFriendT)/1000)*3.6;
+         if(inst<900)friendKmh=friendKmh*0.55+inst*0.45;
+       }
+       if(g.dist!==lastFriendDist){lastFriendDist=g.dist;lastFriendT=now}
+       if(now-lastFriendT>2500)friendKmh*=0.7;
+     }
+     var vs=window.__apexVoiceState?window.__apexVoiceState():null;
+     var meSpeak=!!(vs&&vs.on&&!vs.muted&&(window.__apexMicLevel||0)>12);
+     var frSpeak=(window.__apexRemoteVoiceLevel||0)>12;
+     var html=row('#38bdf8',label(me.username||(window.APEX_PLAYER&&!window.APEX_PLAYER.guest?window.APEX_PLAYER.username:null),myId),myKmh,myKmh/320,meSpeak,!!(vs&&vs.on&&vs.muted))
+             +row('#f87171',label(g.username,g.id),friendKmh,friendKmh/320,frSpeak,false);
+     if(el.__last!==html){el.__last=html;el.innerHTML=html}
+     el.style.display='block';
+   }catch(e){el.style.display='none'}
+ }
+ setInterval(upd,250);upd();
 })();
 </script>
 </body>
