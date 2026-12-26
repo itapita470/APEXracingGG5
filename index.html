@@ -3262,7 +3262,7 @@
             SOLAR_PHANTOM_Z: { url: 'models/flat-supercar.glb.b64', b64: true, rotY: Math.PI, z: 0, scale: 1.1 },
             BIKE_TOURING: { url: 'https://polyfork.dev/cdn/touring-motorcycle-3b1ad3.glb', rotY: Math.PI, z: 0, scale: 1.35 },
             BIKE_SIDECAR: { url: 'https://polyfork.dev/cdn/motorcycle-and-sidecar-7d39b8.glb', rotY: Math.PI, z: 0, scale: 1.5 },
-            BIKE_HOVER: { url: 'https://polyfork.dev/cdn/scooter-b4b718.glb', rotY: Math.PI / 2, z: 0, scale: 1.55 }
+            BIKE_HOVER: { url: 'https://mint.gg/free-3d-models/download/electric-scooter-rider.glb', rotY: Math.PI, z: 0, y: 0.948, scale: 0.98, noPaint: true } /* אדם+קורקינט במודל אחד CC0 mint.gg, ידיים על הקידון; פונה +z ולכן PI, מקור במרכז הגובה ולכן y */
           };
           window.__apexModelForCar = function() {
             return (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id) || 'STREET_GT';
@@ -3387,8 +3387,9 @@
                 window.__apexRiderPosedFor = ac.id + '|' + (m ? 'glb' : 'box');
               };
               if (window.__apexRider) {
-                window.__apexRider.visible = !!isBike;
-                if (isBike && window.__apexRiderPosedFor !== ac.id + '|' + (window.__apexRiderModelMesh ? 'glb' : 'box')) window.__apexPoseRider();
+                const combinedScooter = !!(ac && ac.id === 'BIKE_HOVER' && window.__apexCarModels.BIKE_HOVER);
+                window.__apexRider.visible = !!isBike && !combinedScooter;
+                if (isBike && !combinedScooter && window.__apexRiderPosedFor !== ac.id + '|' + (window.__apexRiderModelMesh ? 'glb' : 'box')) window.__apexPoseRider();
               }
             })();
             let any = false;
@@ -3405,7 +3406,7 @@
               const kmh = (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().maxKmh) || 260;
               const squash = Math.max(0.78, 1.04 - kmh / 2200);
               const cur = window.__apexCarModels[want];
-              if (cur) { const sc = (APEX_MODEL_DEFS[want] && APEX_MODEL_DEFS[want].scale) || 1; cur.scale.set(sc, sc * squash, sc); }
+              if (cur) { const sc = (APEX_MODEL_DEFS[want] && APEX_MODEL_DEFS[want].scale) || 1; cur.scale.set(sc, sc * squash, sc); cur.position.y = ((APEX_MODEL_DEFS[want] && APEX_MODEL_DEFS[want].y) || 0) * sc * squash; }
               const shopPaint2 = { skin_gold:'#f59e0b', skin_neon:'#a855f7', spray_fire:'#dc2626', spray_graffiti:'#06b6d4', spray_camo:'#4d7c0f' }[(typeof saveData !== 'undefined' && saveData.shopEquipped) || ''];
               window.__apexCarBodyMats.forEach(m => { try { m.color.set(((typeof saveData !== 'undefined' && saveData.paintOverride && saveData.carColor) ? saveData.carColor : (shopPaint2 || (typeof saveData !== 'undefined' && saveData.carColor))) || getActiveSkin().hood); } catch (e) {} });
             }
@@ -3419,12 +3420,13 @@
               const def = APEX_MODEL_DEFS[key];
               const car = gltf.scene;
               car.rotation.y = def.rotY;
-              car.position.set(0, 0, def.z);
+              car.position.set(0, def.y || 0, def.z);
               car.traverse(obj => {
                 if (obj.isMesh) {
                   obj.castShadow = false;
                   obj.receiveShadow = false;
                   const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                  if (def.noPaint) return; /* מודל משולב אדם+כלי: לא צובעים אותו בצבע הרכב */
                   mats.forEach(m => {
                     if (!m) return;
                     if (/glass|window|windshield|tire|tyre|wheel|rim|chrome|light|lamp|interior|seat|carbon|plastic|rubber|grille|mirror|black|dark|trim/i.test(m.name || '')) return;
@@ -3438,7 +3440,7 @@
                   });
                 }
               });
-              if (!car.userData.__apexHasBodyMat) {
+              if (!def.noPaint && !car.userData.__apexHasBodyMat) {
                 const counts = new Map();
                 car.traverse(obj => { if (obj.isMesh && obj.visible !== false) { (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => { if (m && m.color && !m.transparent && !/glass|window|tire|tyre|wheel|rim|chrome|light|lamp|interior|seat|carbon|plastic|rubber|grille|mirror|black|dark|trim/i.test(m.name || '')) counts.set(m, (counts.get(m) || 0) + 1); }); } });
                 let best = null, bestN = 0;
@@ -3987,10 +3989,10 @@
             };
             window.__apexShopPartsTick = function() { const ac = typeof getActiveCar === 'function' ? getActiveCar() : null; if (window.__apexSpoiler && ac && window.__apexFitGraffitiDecals) window.__apexFitGraffitiDecals(ac); const isBike = typeof getActiveCar === 'function' && getActiveCar().bike;  if (typeof state !== 'undefined' && state.screen === 'MENU') { window.__apexDamage = 0; if (window.__apexSmoke) window.__apexSmoke.visible = false; }
               const o = saveData.shopOwned || [];
-              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? (!isBike && !!window.__apexDamage) : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? (!isBike && o.includes('plate')) : (!isBike && o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
+              if (window.__apexSpoiler) window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper ? (!isBike && !!window.__apexDamage) : c === window.__apexSparks ? Date.now() < (window.__apexSparksUntil || 0) : c.name === 'graffitiDecal' ? ((saveData.shopEquipped||'').startsWith('spray_') && !(ac && ac.id === 'BIKE_HOVER' && window.__apexCarModels && window.__apexCarModels.BIKE_HOVER)) : c.name === 'namePlate' ? (!isBike && o.includes('plate')) : (!isBike && o.includes('spoiler') && !(saveData.shopOff||[]).includes('spoiler')); });
             };
             if (window.__apexSpoiler) {
-              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper || c === window.__apexSparks ? false : c.name === 'graffitiDecal' ? (saveData.shopEquipped||'').startsWith('spray_') : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
+              window.__apexSpoiler.children.forEach((c, i) => { c.visible = c === window.__apexBumper || c === window.__apexSparks ? false : c.name === 'graffitiDecal' ? ((saveData.shopEquipped||'').startsWith('spray_') && !(typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id === 'BIKE_HOVER' && window.__apexCarModels && window.__apexCarModels.BIKE_HOVER)) : c.name === 'namePlate' ? owned.includes('plate') : owned.includes('spoiler'); });
             }
           } catch (e) {}
         })();
@@ -6378,7 +6380,7 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
  setInterval(function(){try{if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene())return;
   if(!ghost){ghost=new THREE.Group();var plat=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,0.18,32),new THREE.MeshStandardMaterial({color:0x111827}));plat.position.y=0.09;plat.name='plat';ghost.add(plat);window.__apexGetScene().add(ghost);}
   var __fid=window.__apexGhostData.carId||'STREET_GT';
-  if(ghost.userData.carId!==__fid){if(window.__apexLoadCarModel)window.__apexLoadCarModel(__fid);var __src=window.__apexCarModels&&window.__apexCarModels[__fid];if(__src){while(ghost.children.length>1)ghost.remove(ghost.children[1]);var __clone=__src.clone(true);__clone.position.y=0.18;ghost.add(__clone);ghost.userData.carId=__fid;}}
+  if(ghost.userData.carId!==__fid){if(window.__apexLoadCarModel)window.__apexLoadCarModel(__fid);var __src=window.__apexCarModels&&window.__apexCarModels[__fid];if(__src){while(ghost.children.length>1)ghost.remove(ghost.children[1]);var __clone=__src.clone(true);__clone.position.y=(__src.position.y||0)+0.18;ghost.add(__clone);ghost.userData.carId=__fid;}}
   var g=window.__apexGhostData,myDist=(window.__apexGetState?window.__apexGetState().distance:0);
   var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr==='MENU'){ghost.visible=true;ghost.children[0].visible=true;ghost.position.set(3.2,0,0.5);ghost.rotation.y+=0.02;}else{ghost.visible=Math.abs(g.dist-myDist)<120;ghost.children[0].visible=false;ghost.rotation.y=0;ghost.position.set(g.x||0,0,-(g.dist-myDist));}
  }catch(e){}},100);
