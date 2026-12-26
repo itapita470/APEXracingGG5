@@ -9795,7 +9795,7 @@ function collideBuildings(){
    /* push out along the shallow axis so the car slides along the wall */
    if(penX<penZ)me.x=b.x+(dx>=0?b.hw:-b.hw);
    else me.z=b.z+(dz>=0?b.hd:-b.hd);
-   if(Math.abs(me.speed)>6){owSparks(me.x,1,me.z,12);owCrashSound(Math.abs(me.speed)>14);owDamage(Math.max(3,(Math.abs(me.speed)-3)*1.2)); /* building: heavy */}
+   if(Math.abs(me.speed)>6&&(!me._wallCd||performance.now()-me._wallCd>600)){me._wallCd=performance.now();owSparks(me.x,1,me.z,12);owCrashSound(Math.abs(me.speed)>14);owDamage(Math.min(2,0.4+Math.abs(me.speed)*0.04)); /* wall/building: tiny scratch, max 2 */}
    me.speed*=0.72;
   }
  });
