@@ -744,6 +744,7 @@
 
   <!-- כפתור הגדרות -->
   <button id="btnSettings" title="הגדרות" class="fixed top-[76px] right-3 z-50 w-11 h-11 bg-zinc-900/90 border-2 border-zinc-600 text-white text-xl flex items-center justify-center">⚙️</button>
+  <div id="fpsCounter" dir="ltr" style="display:none;position:fixed;top:124px;right:12px;z-index:49;pointer-events:none;background:rgba(0,0,0,.72);border:1.5px solid rgba(34,197,94,.7);border-radius:999px;padding:3px 12px;font-family:monospace;font-size:15px;font-weight:900;color:#4ade80;text-shadow:0 1px 2px #000;">60 FPS</div>
 
   <!-- מסך הגדרות ומקשים -->
   <div id="settingsScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
@@ -792,6 +793,10 @@
             <button data-gfx="auto" class="gfx-btn btn-race p-2 cut-corner-sm border-2 border-zinc-800 bg-zinc-900/70 text-white font-black text-[11px]">אוטומטי</button>
           </div>
           <div class="text-[11px] font-bold text-zinc-400 mt-1">אוטומטי מכוון ל־60 FPS גם במכשיר חלש. נמוכה = הכי מהיר.</div>
+        </div>
+        <div>
+          <button id="btnShowFps" class="btn-race w-full p-2.5 cut-corner-sm border-2 border-zinc-800 bg-zinc-900/70 text-white font-black text-[12px]">📊 הצג FPS / SHOW FPS: כבוי</button>
+          <div class="text-[11px] font-bold text-zinc-400 mt-1">מציג מונה FPS קטן על המסך בתפריט ובמירוץ.</div>
         </div>
       </div>
       <button id="btnSettingsOk" class="btn-race w-full mt-6 py-3.5 bg-[#ff4d00] text-white font-black text-lg border-b-4 border-[#9a2d00]">OK</button>
@@ -6035,8 +6040,36 @@
       let gfxFpsEma = 60, gfxEvalAt = performance.now() + 2000, gfxCooldownUntil = 0, gfxGoodEvals = 0;
       const gfxFpsEl = document.getElementById('gfxFps');
       document.querySelectorAll('.gfx-btn').forEach(b => b.addEventListener('click', () => setGfxMode(b.dataset.gfx)));
+      /* SHOW FPS: מונה FPS על המסך, נשמר בהגדרות */
+      let showFps = false;
+      try { showFps = (typeof saveData !== 'undefined' && saveData.showFps === true) || localStorage.getItem('apex_show_fps') === '1'; } catch (e) {}
+      const fpsCounterEl = document.getElementById('fpsCounter');
+      const btnShowFps = document.getElementById('btnShowFps');
+      function applyShowFps() {
+        if (fpsCounterEl) fpsCounterEl.style.display = showFps ? 'block' : 'none';
+        if (btnShowFps) {
+          btnShowFps.textContent = '📊 הצג FPS / SHOW FPS: ' + (showFps ? 'דלוק ✅' : 'כבוי');
+          btnShowFps.classList.toggle('border-[#ff4d00]', showFps);
+          btnShowFps.classList.toggle('bg-[#ff4d00]/15', showFps);
+          btnShowFps.classList.toggle('border-zinc-800', !showFps);
+        }
+        window.__apexShowFps = showFps;
+      }
+      if (btnShowFps) btnShowFps.addEventListener('click', () => {
+        showFps = !showFps;
+        try { localStorage.setItem('apex_show_fps', showFps ? '1' : '0'); } catch (e) {}
+        try { if (typeof saveData !== 'undefined') { saveData.showFps = showFps; if (typeof persistSave === 'function') persistSave(); } } catch (e) {}
+        applyShowFps();
+      });
+      applyShowFps();
       setInterval(() => {
         if (gfxFpsEl) gfxFpsEl.textContent = '· ' + Math.round(gfxFpsEma) + ' FPS' + (gfxMode === 'auto' ? ' (אוטומטי: ' + GFX_LEVELS[gfxEffective].label + ')' : '');
+        if (showFps && fpsCounterEl) {
+          const f = Math.round(gfxFpsEma);
+          fpsCounterEl.textContent = f + ' FPS';
+          fpsCounterEl.style.color = f >= 55 ? '#4ade80' : f >= 40 ? '#facc15' : '#f87171';
+          fpsCounterEl.style.borderColor = f >= 55 ? 'rgba(34,197,94,.7)' : f >= 40 ? 'rgba(250,204,21,.7)' : 'rgba(248,113,113,.7)';
+        }
       }, 500);
       window.__apexGfxTick = function(now, rawDtMs) {
         if (rawDtMs > 0 && rawDtMs < 250) {
