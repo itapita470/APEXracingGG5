@@ -3794,6 +3794,45 @@
             }
             return { color: saveData.carColor || null, paintOverride: !!saveData.paintOverride, shopEquipped: saveData.shopEquipped || null, skinHood: hood || null, plateText: String(saveData.plateText || window.__apexUsername || 'ITAI').slice(0, 10), plateOn: !c.bike && (((saveData.shopOwned || []).includes('plate')) || !!saveData.plateText) };
           };
+          /* JOIN GAME: current game state for Party/presence sync + join a friend's game */
+          window.__apexCurrentGame = function() {
+            if (window.__apexOpenWorldRunning) {
+              const ow = window.__apexOpenWorld && window.__apexOpenWorld._test ? window.__apexOpenWorld._test.me() : null;
+              return { kind:'openworld', state:'PLAYING', mode:'OPENWORLD', map:'CITY_WORLD',
+                x: ow ? +ow.x.toFixed(1) : 0, z: ow ? +ow.z.toFixed(1) : 0,
+                heading: ow ? +ow.heading.toFixed(3) : 0, dist:0,
+                session: window.__apexGameSession || 0 };
+            }
+            const inRace = state.screen==='PLAYING' || state.screen==='PAUSED' || state.screen==='GAMEOVER';
+            return { kind: inRace ? 'race' : 'menu', state: state.screen,
+              mode: saveData.gameMode || 'ARCADE', map: saveData.selectedMap || 'CITY',
+              x: state.player ? +(state.player.x||0).toFixed(1) : 0, z:0, heading:0,
+              dist: Math.round(state.distance||0), session: window.__apexGameSession || 0 };
+          };
+          window.__apexJoinGame = function(g) {
+            if (!g || (g.kind!=='race' && g.kind!=='openworld')) return false;
+            try { sound.init(); } catch(e) {}
+            if (g.kind==='openworld') {
+              if (window.__apexOpenWorldRunning) {
+                if (window.__apexOpenWorld && window.__apexOpenWorld.joinNear)
+                  window.__apexOpenWorld.joinNear(g.x||0, g.z||0, g.heading||0);
+              } else {
+                if (state.screen!=='MENU') returnToMainMenu();
+                if (window.__apexOpenWorld && window.__apexOpenWorld.open)
+                  window.__apexOpenWorld.open({x:g.x||0, z:g.z||0, heading:g.heading||0});
+                else { const b=document.getElementById('btnOpenWorld'); if(b) b.click(); }
+              }
+              return true;
+            }
+            /* race: same map + mode, start now */
+            if (window.__apexOpenWorldRunning && window.__apexOpenWorld) window.__apexOpenWorld.close();
+            if (['CITY','DESERT','DOCKS','NEON'].includes(g.map)) saveData.selectedMap = g.map;
+            if (['ARCADE','REALISTIC'].includes(g.mode)) saveData.gameMode = g.mode;
+            persistSave(); syncMenuUI();
+            window.__apexMyReady = true;
+            resetGame(true);
+            return true;
+          };
           window.__apexRefreshCarModel = function() {
             const want = window.__apexModelForCar();
             if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
@@ -5161,6 +5200,7 @@
       }
 
       function resetGame(autoPlay = true) {
+        if (autoPlay) window.__apexGameSession = Date.now();
         window.__apexOutOfCar = false;
         window.__apexAtGasStation = false;
         clearAllTraffic();
@@ -7267,7 +7307,7 @@ window.__apexPartyPrivacyToggle=function(){ /* no party yet: toggle saved prefer
  window.__apexPartyPrivacyPref=v;try{localStorage.setItem('apex_party_privacy',v)}catch(e){}
  console.log('[party] privacy pref',v);return v};
 function myPaint(){try{return window.__apexEquippedPaint()}catch(e){return{color:null,paintOverride:false,shopEquipped:null,skinHood:null,plateText:null,plateOn:false}}}
-function myEntry(ready){if(ready===undefined)ready=window.__apexMyReady;var st=window.__apexGetState?window.__apexGetState():null;var pt=myPaint();return{car:carName(),carId:carId(),color:pt.color,paintOverride:pt.paintOverride,shopEquipped:pt.shopEquipped,skinHood:pt.skinHood,plateText:pt.plateText||null,plateOn:!!pt.plateOn,username:myUsername(),voiceOn:!!window.__apexVoiceOn,dead:!!(st&&(st.screen==='GAMEOVER'||((st.screen==='PLAYING'||st.screen==='PAUSED')&&st.player&&st.player.crashed))),ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
+function myEntry(ready){if(ready===undefined)ready=window.__apexMyReady;var st=window.__apexGetState?window.__apexGetState():null;var pt=myPaint();return{car:carName(),carId:carId(),color:pt.color,paintOverride:pt.paintOverride,shopEquipped:pt.shopEquipped,skinHood:pt.skinHood,plateText:pt.plateText||null,plateOn:!!pt.plateOn,username:myUsername(),voiceOn:!!window.__apexVoiceOn,game:(window.__apexCurrentGame?window.__apexCurrentGame():null),dead:!!(st&&(st.screen==='GAMEOVER'||((st.screen==='PLAYING'||st.screen==='PAUSED')&&st.player&&st.player.crashed))),ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
 /* Big blue Party code badge, top-left (added; menu box kept as-is) */
 window.__apexShowPartyCode=function(code){try{
@@ -7677,11 +7717,13 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
        ?'<button data-social-act="mute" title="Mute" style="background:'+(vs0&&vs0.on&&!vs0.muted?'#4a4f68':'#b91c1c')+';color:#fff;border:none;border-radius:12px;width:46px;height:44px;font-size:17px;cursor:pointer;flex-shrink:0">'+(vs0&&vs0.muted?'🔇':'🎤')+'</button>'
         +'<button data-social-act="voice" title="Voice Chat" style="background:'+(vs0&&vs0.on?'#16a34a':'#4a4f68')+';color:#fff;border:none;border-radius:12px;width:46px;height:44px;font-size:17px;cursor:pointer;flex-shrink:0">🎧</button>'
         +'<button data-social-act="menu" title="עוד" style="background:#4a4f68;color:#fff;border:none;border-radius:12px;width:46px;height:44px;font-size:17px;font-weight:900;cursor:pointer;flex-shrink:0">•••</button>'
-       :'<div style="font-size:12px;font-weight:900;color:'+(p.ready?'#4ade80':'#fbbf24')+';flex-shrink:0">'+(p.ready?'✅ READY':'⏳ לא מוכן')+'</div>';
+       :((p.game&&(p.game.kind==='race'||p.game.kind==='openworld')&&(p.game.state==='PLAYING'||p.game.state==='PAUSED'))
+          ?'<button data-social-act="joinGame" data-join-id="'+esc(i)+'" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:0 14px;height:44px;font-size:13px;font-weight:900;cursor:pointer;flex-shrink:0">JOIN GAME 🎮</button>'
+          :'<div style="font-size:12px;font-weight:900;color:'+(p.ready?'#4ade80':'#fbbf24')+';flex-shrink:0">'+(p.ready?'✅ READY':'⏳ לא מוכן')+'</div>');
      return '<div style="display:flex;align-items:center;gap:11px;padding:7px 2px">'
       +'<div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#2563eb);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;flex-shrink:0;position:relative">'+initial+'<span style="position:absolute;bottom:2px;right:2px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid #2e3245"></span></div>'
       +'<div style="flex:1;min-width:0"><div style="font-weight:900;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" dir="auto">'+esc(name)+(mine?' (אתה)':'')+(st&&st.host===i?' 👑':'')+'</div>'
-      +'<div style="font-size:13px;font-weight:800;color:#aeb4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.car||'APEX CUTTER')+(p.plateText?' · 🪪 <span dir="ltr">'+esc(p.plateText)+'</span>':'')+(mine?' · 🟢 מחובר':' · '+(p.ready?'✅ READY':'⏳ לא מוכן'))+'</div></div>'
+      +'<div style="font-size:13px;font-weight:800;color:#aeb4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(p.car||'APEX CUTTER')+(p.plateText?' · 🪪 <span dir="ltr">'+esc(p.plateText)+'</span>':'')+(mine?' · 🟢 מחובר':(p.game&&p.game.kind==='openworld'?' · 🎮 בעולם פתוח':p.game&&p.game.kind==='race'?' · 🎮 במרוץ '+(p.game.map||'')+' '+(p.game.mode||''):' · '+(p.ready?'✅ READY':'⏳ לא מוכן')))+'</div></div>'
       +btns+'</div>';
    }).join('');
    if(list.__lastHtml!==html){list.__lastHtml=html;list.innerHTML=html}
@@ -7717,7 +7759,9 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    var b=e.target&&e.target.closest?e.target.closest('[data-social-act]'):null;
    if(!b)return;
    var act=b.getAttribute('data-social-act');
-   if(act==='mute')$('btnFriendsMute').click();
+   if(act==='joinGame'){var pl2=window.__apexPartyPlayers||{},pp=pl2[b.getAttribute('data-join-id')];
+     if(pp&&pp.game&&window.__apexJoinGame){setOpen(false);window.__apexJoinGame(pp.game)}}
+   else if(act==='mute')$('btnFriendsMute').click();
    else if(act==='voice')$('btnFriendsVoice').click();
    else if(act==='menu'){var v=$('friendsVoiceStatus');if(v)v.scrollIntoView({behavior:'smooth',block:'center'})}
    setTimeout(render,150);
@@ -7823,8 +7867,31 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    return (pr&&pr.inParty&&pr.partyCode)?pr:null}
  function presenceLabel(key){var pr=onlinePresence(key);
    if(!pr)return '⚪ לא מחובר';
+   var g=gameOfPresence(pr);
+   if(g)return (pr.inParty&&pr.partyCode?'🟢 ב־Party · ':'🟢 ')+gameLabel(g);
    if(pr.inParty&&pr.partyCode)return '🟢 ב־Party';
    return '🟢 מחובר'}
+ function gameOfPresence(pr){
+   if(!pr||!pr.gameKind||pr.gameKind==='menu')return null;
+   if(pr.gameState!=='PLAYING'&&pr.gameState!=='PAUSED')return null;
+   return{kind:pr.gameKind,state:pr.gameState,mode:pr.gameMode,map:pr.gameMap,
+     x:pr.gameX||0,z:pr.gameZ||0,heading:pr.gameHeading||0,dist:pr.gameDist||0,session:pr.gameSession||0};
+ }
+ function gameLabel(g){
+   if(!g)return'';
+   if(g.kind==='openworld')return'🎮 בעולם פתוח';
+   var maps={CITY:'אוטוסטרדה',DESERT:'כביש מדברי',DOCKS:'גשר הנמל',NEON:'טוקיו לילה'};
+   return'🎮 במרוץ · '+(maps[g.map]||g.map||'')+' · '+(g.mode==='REALISTIC'?'ריאליסטי':'ארקייד');
+ }
+ function myGame(){try{return window.__apexCurrentGame?window.__apexCurrentGame():null}catch(e){return null}}
+ function sameGame(g){var m=myGame();if(!m||!g)return false;
+   if(m.kind!==g.kind)return false;
+   if(g.kind==='openworld')return m.state==='PLAYING'&&Math.hypot((m.x||0)-(g.x||0),(m.z||0)-(g.z||0))<30;
+   return m.map===g.map&&m.mode===g.mode&&(m.state==='PLAYING'||m.state==='PAUSED');}
+ function joinGameBtn(key,g){
+   if(!g||sameGame(g))return'';
+   return btn('joinGame','join_'+key,key,'JOIN GAME 🎮','#16a34a');
+ }
  function myPartyCode(){var st=window.__apexFriendsParty;
    return (st&&st.code&&st.approved)?st.code:null}
  function empty(t){return '<div style="font-size:13px;font-weight:800;color:#aeb4c8;padding:4px 2px">'+t+'</div>'}
@@ -7878,9 +7945,9 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    setList('friendsList',guest?empty('התחבר עם חשבון כדי לראות חברים 🔐')
      :friends.length?friends.map(function(l){
         var k=otherKey(l),pr=freshPresence(k),mine=myPartyCode();
-        var sub=pr?('🟢 ב־Party · '+(pr.partyPrivacy==='joinable'?'<span style="color:#4ade80;font-weight:900">Joinable 🟢</span>':'<span style="color:#fbbf24;font-weight:900">Invite only 🔒</span>')+(pr.isHost?' 👑':''))
+        var sub=pr?('🟢 ב־Party · '+(pr.partyPrivacy==='joinable'?'<span style="color:#4ade80;font-weight:900">Joinable 🟢</span>':'<span style="color:#fbbf24;font-weight:900">Invite only 🔒</span>')+(pr.isHost?' 👑':'')+(gameOfPresence(pr)?' · '+gameLabel(gameOfPresence(pr)):''))
                   :presenceLabel(k);
-        var btns=btn('inviteParty',l.id,k,'הזמן ל־Party 🎉','#2563eb');
+        var btns=joinGameBtn(k,gameOfPresence(onlinePresence(k)))+btn('inviteParty',l.id,k,'הזמן ל־Party 🎉','#2563eb');
         if(pr&&mine!==pr.partyCode){
           if(pr.partyPrivacy==='joinable')btns+=btn('joinDirect',l.id,k,'הצטרף 🎉','#16a34a');
           else if(sentJoinReq[k]&&Date.now()-sentJoinReq[k]<10*60*1000)
@@ -7903,8 +7970,8 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    setList('friendsParties',guest?empty('התחבר עם חשבון כדי לראות Parties 🔐')
      :partyFriends.length?partyFriends.map(function(l){
         var k=otherKey(l),pr=freshPresence(k),mine=myPartyCode();
-        var sub='🟢 ב־Party · '+(pr.partyPrivacy==='joinable'?'<span style="color:#4ade80;font-weight:900">Joinable 🟢</span>':'<span style="color:#fbbf24;font-weight:900">Invite only 🔒</span>')+(pr.isHost?' 👑':'');
-        var btns='';
+        var sub='🟢 ב־Party · '+(pr.partyPrivacy==='joinable'?'<span style="color:#4ade80;font-weight:900">Joinable 🟢</span>':'<span style="color:#fbbf24;font-weight:900">Invite only 🔒</span>')+(pr.isHost?' 👑':'')+(gameOfPresence(pr)?' · '+gameLabel(gameOfPresence(pr)):'');
+        var btns=joinGameBtn(k,gameOfPresence(pr));
         if(mine!==pr.partyCode){
           if(pr.partyPrivacy==='joinable')btns+=btn('joinDirect',l.id,k,'הצטרף 🎉','#16a34a');
           else if(sentJoinReq[k]&&Date.now()-sentJoinReq[k]<10*60*1000)
@@ -7939,6 +8006,42 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    }
    setList('friendsInviteBanner',bhtml);
    window.__apexFriendsList=friends.map(function(l){return{key:otherKey(l),name:otherName(l)}});
+   maybeJoinGamePopup(friends);
+ }
+ var joinGamePopupFor='',joinGameDismissed={};
+ function maybeJoinGamePopup(friends){
+   /* party friend is in a game and I'm not in it -> JOIN GAME popup.
+      Covers: friend in my Party (party entry) or accepted friend in a Party (presence). */
+   var cand=null;
+   var party=window.__apexFriendsParty,pl=window.__apexPartyPlayers||{};
+   if(party&&party.approved&&party.code){
+     Object.keys(pl).forEach(function(id){
+       if(cand||id===party.myId)return;
+       var pp=pl[id];
+       if(pp&&pp.game&&(pp.game.kind==='race'||pp.game.kind==='openworld')&&
+          (pp.game.state==='PLAYING'||pp.game.state==='PAUSED')&&!sameGame(pp.game))
+         cand={key:'party:'+id,name:pp.username||'חבר',game:pp.game};
+     });
+   }
+   if(!cand&&friends){
+     friends.forEach(function(l){
+       if(cand)return;
+       var k=otherKey(l),pr=onlinePresence(k),g=gameOfPresence(pr);
+       if(pr&&pr.inParty&&g&&!sameGame(g))cand={key:k,name:otherName(l),game:g,partyCode:pr.partyCode};
+     });
+   }
+   var old=$('apexJoinGamePopup');
+   if(!cand){if(old)old.remove();joinGamePopupFor='';return}
+   var sig=cand.key+'|'+cand.game.kind+'|'+(cand.game.session||cand.game.map||'');
+   if(joinGameDismissed[sig]||joinGamePopupFor===sig)return;
+   joinGamePopupFor=sig;
+   if(old)old.remove();
+   var p=document.createElement('div');p.id='apexJoinGamePopup';
+   p.style.cssText='position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:462;background:#052e16;color:#fff;border:3px solid #22c55e;border-radius:18px;padding:16px 20px;font-weight:900;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6);font-family:Arial,sans-serif';
+   p.innerHTML='🎮 <span dir="auto">'+esc(cand.name)+'</span> במשחק!<br><span style="font-size:13px;color:#bbf7d0">'+esc(gameLabel(cand.game))+'</span><br>'
+    +'<button class="btn-race" data-friend-act="joinGame" data-friend-id="join_'+esc(cand.key)+'" data-friend-key="'+esc(cand.key)+'" style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:11px 20px;font-size:16px;font-weight:900;cursor:pointer;margin:10px 4px 0">JOIN GAME 🎮</button>'
+    +'<button class="btn-race" data-friend-act="dismissJoinGame" data-friend-key="'+esc(sig)+'" style="background:#334155;color:#fff;border:none;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:900;cursor:pointer;margin:10px 4px 0">סגור</button>';
+   document.body.appendChild(p);
  }
  function showInvitePopup(){
    if(!invite||!invite.code||popupShownFor===invite.t)return;
@@ -7980,20 +8083,26 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    var st=window.__apexFriendsParty;
    var inParty=!!(st&&st.code&&st.approved);
    var priv=inParty?(st.privacy||'invite'):(window.__apexPartyPrivacyPref||'invite');
-   var sig=myKey+'|'+myName+'|'+(inParty?st.code:'')+'|'+(inParty&&st.isHost?'1':'0')+'|'+priv;
-   if(!force&&sig===presenceSig&&Date.now()-presenceWrittenAt<30000)return; /* heartbeat 30s */
+   var gm=myGame()||{kind:'menu',state:'MENU'};
+   var sig=myKey+'|'+myName+'|'+(inParty?st.code:'')+'|'+(inParty&&st.isHost?'1':'0')+'|'+priv
+     +'|'+gm.kind+'|'+gm.state+'|'+(gm.mode||'')+'|'+(gm.map||'')+'|'+(gm.session||0);
+   var heartbeat=(gm.kind==='race'||gm.kind==='openworld')?5000:30000;
+   if(!force&&sig===presenceSig&&Date.now()-presenceWrittenAt<heartbeat)return;
    presenceSig=sig;presenceWrittenAt=Date.now();
    try{
      db().collection('presence').doc(encodeURIComponent(myKey))
        .set({name:myName,online:true,partyCode:inParty?st.code:null,inParty:inParty,
-             isHost:!!(inParty&&st.isHost),partyPrivacy:priv,privacy:priv,t:Date.now()})
+             isHost:!!(inParty&&st.isHost),partyPrivacy:priv,privacy:priv,
+             gameKind:gm.kind,gameState:gm.state,gameMode:gm.mode||null,gameMap:gm.map||null,
+             gameX:gm.x||0,gameZ:gm.z||0,gameHeading:gm.heading||0,gameDist:gm.dist||0,
+             gameSession:gm.session||0,t:Date.now()})
        .then(function(){presenceRetryAt=0})
        .catch(function(e){console.log('[friends] presence write error',e);presenceSig='';presenceRetryAt=Date.now()+10000});
    }catch(e){console.log('[friends] presence error',e);presenceSig='';presenceRetryAt=Date.now()+10000}
  }
  function clearPresence(key){
    if(!key)return;
-   var data={name:null,online:false,partyCode:null,inParty:false,isHost:false,partyPrivacy:null,privacy:null,t:Date.now()};
+   var data={name:null,online:false,partyCode:null,inParty:false,isHost:false,partyPrivacy:null,privacy:null,gameKind:null,gameState:null,gameMode:null,gameMap:null,gameX:0,gameZ:0,gameHeading:0,gameDist:0,gameSession:0,t:Date.now()};
    if(window.__apexRtdbBeacon&&window.__apexRtdbBeacon('presence',encodeURIComponent(key),data))return;
    if(!db())return;
    try{db().collection('presence').doc(encodeURIComponent(key)).set(data)}catch(e){}
@@ -8422,6 +8531,25 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
      return;
    }
    if(act==='dismissInvite'){clearInvite(true);return}
+   if(act==='dismissJoinGame'){joinGameDismissed[key]=true;joinGamePopupFor='';
+     var jp2=$('apexJoinGamePopup');if(jp2)jp2.remove();return}
+   if(act==='joinGame'){
+     var g=null,pr2=null;
+     if(key&&key.indexOf('party:')===0){
+       var pl3=window.__apexPartyPlayers||{},pp3=pl3[key.slice(6)];
+       if(pp3)g=pp3.game;
+     }else{
+       pr2=onlinePresence(key);g=gameOfPresence(pr2);
+       /* not in friend's party yet: join/request it too, then enter the game */
+       if(pr2&&pr2.partyCode&&myPartyCode()!==pr2.partyCode)
+         sendJoinRequest(key,(links.filter(function(l){return otherKey(l)===key})[0]||{}).names?otherName(links.filter(function(l){return otherKey(l)===key})[0]):key);
+     }
+     var jp3=$('apexJoinGamePopup');if(jp3)jp3.remove();joinGamePopupFor='';
+     if(window.__apexFriendsClose)window.__apexFriendsClose();
+     if(g&&window.__apexJoinGame)window.__apexJoinGame(g);
+     else status('החבר כבר לא במשחק ⚪','#fbbf24');
+     return;
+   }
    if(act==='approveJoinReq'){approveJoinReq();return}
    if(act==='declineJoinReq'){declineJoinReq();return}
    if(!myKey||!db()||!id)return;
@@ -8455,8 +8583,8 @@ if(window.__apexHandledReqs[rid]&&window.__apexHandledReqs[rid]>=(reqs[rid].t||0
    if(b)onAction(b.getAttribute('data-friend-act'),b.getAttribute('data-friend-id'),b.getAttribute('data-friend-key'));
  });
  document.addEventListener('click',function(e){
-   var b=e.target&&e.target.closest?e.target.closest('#apexPartyInvitePopup [data-friend-act],#apexJoinRequestPopup [data-friend-act]'):null;
-   if(b)onAction(b.getAttribute('data-friend-act'),'','');
+   var b=e.target&&e.target.closest?e.target.closest('#apexPartyInvitePopup [data-friend-act],#apexJoinRequestPopup [data-friend-act],#apexJoinGamePopup [data-friend-act]'):null;
+   if(b)onAction(b.getAttribute('data-friend-act'),b.getAttribute('data-friend-id')||'',b.getAttribute('data-friend-key')||'');
  });
  $('btnFriendsAdd').onclick=sendRequest;
  var addToggle=$('btnFriendsAddToggle');
@@ -10238,8 +10366,17 @@ function loop(ts){
  step(dt);renderer.render(scene,camera);
  raf=requestAnimationFrame(loop);
 }
-function open(){
- if(running)return;
+function owSpawnNear(spawn){
+ if(!spawn||typeof spawn.x!=='number')return;
+ var h=typeof spawn.heading==='number'?spawn.heading:me.heading;
+ /* place me 9m behind the friend, facing the same way (forward = -sin,-cos) */
+ me.x=Math.max(-240,Math.min(240,spawn.x+Math.sin(h)*9));
+ me.z=Math.max(-240,Math.min(240,spawn.z+Math.cos(h)*9));
+ me.heading=h;me.speed=0;me.y=0;me.vy=0;
+ if(camera)camera.position.set(me.x+Math.sin(me.heading)*14,7,me.z+Math.cos(me.heading)*14);
+}
+function open(spawn){
+ if(running){owSpawnNear(spawn);return;}
  if(typeof THREE==='undefined'){alert('המנוע עוד נטען, נסה שוב');return;}
  overlay=document.createElement('div');
  overlay.id='openWorldOverlay';
@@ -10275,14 +10412,16 @@ function open(){
  people=[];traffic=[];buildings=[];ramps=[];solids=[];flyers=[];sparkPool=[];smokePool=[];explosionPool=[];remotes={};resetCar();
  myId=newWorldId();syncState={writing:false,lastOk:0,lastErr:'',fails:0,staleSeen:{}};
  buildCity();
+ window.__apexGameSession=Date.now();
+ owSpawnNear(spawn);
  camera.position.set(me.x+Math.sin(me.heading)*14,7,me.z+Math.cos(me.heading)*14); /* behind the car, not in front of it */
- running=true;last=performance.now();
+ running=true;window.__apexOpenWorldRunning=true;last=performance.now();
  raf=requestAnimationFrame(loop);
  syncOut();syncIn();
  syncIv=setInterval(syncOut,150);pollIv=setInterval(syncIn,700);
 }
 function close(){
- if(!running)return;running=false;
+ if(!running)return;running=false;window.__apexOpenWorldRunning=false;
  cancelAnimationFrame(raf);clearInterval(syncIv);clearInterval(pollIv);
  if(window.__apexRtdbReq)window.__apexRtdbReq('DELETE','world/players/'+myId).catch(function(){});
  if(renderer){renderer.dispose();if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement);}
@@ -10305,7 +10444,7 @@ addEventListener('resize',function(){
 addEventListener('beforeunload',function(){
  if(running&&window.__apexRtdbReq)window.__apexRtdbReq('DELETE','world/players/'+myId).catch(function(){});
 });
-window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState},owBlockAhead:owBlockAhead,traffic:function(){return traffic},people:function(){return people},solids:function(){return solids},flyers:function(){return flyers},owSegDist:owSegDist,owCollideSolids:owCollideSolids,owCollideCars:owCollideCars,carScale:OW_CAR_SCALE,me:function(){return me},owDamage:owDamage,owRepair:owRepair,owApplyDamageVisual:owApplyDamageVisual,owExplodePlayer:owExplodePlayer,owExplodeTraffic:owExplodeTraffic,owStepDamage:owStepDamage,explosionPool:function(){return explosionPool}}};
+window.__apexOpenWorld={open:open,close:close,joinNear:function(x,z,h){owSpawnNear({x:x,z:z,heading:h})},isRunning:function(){return running},_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState},owBlockAhead:owBlockAhead,traffic:function(){return traffic},people:function(){return people},solids:function(){return solids},flyers:function(){return flyers},owSegDist:owSegDist,owCollideSolids:owCollideSolids,owCollideCars:owCollideCars,carScale:OW_CAR_SCALE,me:function(){return me},owDamage:owDamage,owRepair:owRepair,owApplyDamageVisual:owApplyDamageVisual,owExplodePlayer:owExplodePlayer,owExplodeTraffic:owExplodeTraffic,owStepDamage:owStepDamage,explosionPool:function(){return explosionPool}}};
 })();
 </script>
 </body>
