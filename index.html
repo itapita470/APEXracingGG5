@@ -1150,7 +1150,7 @@
       function startProfileSync(user) {
         syncPlayerProfile(user, true);
         clearInterval(profileTimer);
-        profileTimer = setInterval(() => { if (currentUser) syncPlayerProfile(currentUser, false); }, 60000);
+        profileTimer = setInterval(() => { if (currentUser && !document.hidden) syncPlayerProfile(currentUser, false); }, 60000);
       }
 
       /* שמירה נפרדת לכל משתמש: המשחק שומר מקומית, אנחנו מחליפים את השמירה לפי מי שמחובר */
@@ -6817,7 +6817,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started&&(window.__apexGetState?window.__apexGetState().screen:'MENU')==='MENU'){started=true;window.__apexPartyStarted=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other||window.__apexGhostData.carId!==__gd.carId){console.log('[party] friend car',__gd.carId,__gd.car);try{var __fid0=ghostResolveCarId(__gd);if(window.__apexLoadCarModel&&!(window.__apexCarModels&&window.__apexCarModels[__fid0]))window.__apexLoadCarModel(__fid0)}catch(e){}}window.__apexGhostData=__gd;}
  });
- window.__apexPartyRef=ref;window.__apexPartyApproved=function(){return approved};window.__apexPartySyncState={getRoom:function(){return room},myId:myId,myEntry:myEntry,resetAfterRace:function(){started=false;window.__apexPartyStarted=false;window.__apexMyReady=false;var ps=document.getElementById('privStatus');if(ps)ps.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';try{ref.set({players:{[myId]:myEntry(false)}},{merge:true})}catch(e){}console.log('[party] ready reset after race')}};if(!window.__apexPartySyncStarted){window.__apexPartySyncStarted=true;setInterval(function(){try{var S=window.__apexPartySyncState;if(!S||!S.getRoom()||!window.__apexPartyRef||!(window.__apexPartyApproved&&window.__apexPartyApproved()))return;var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr!=='PLAYING'&&scr!=='PAUSED'&&scr!=='MENU'&&scr!=='GAMEOVER')return;if(scr==='PLAYING'||scr==='PAUSED'){window.__apexPartyWasRacing=true;window.__apexMyReady=true}else if(window.__apexPartyWasRacing){window.__apexPartyWasRacing=false;if(S.resetAfterRace)S.resetAfterRace()}var e=S.myEntry(window.__apexMyReady);if(scr==='MENU'){e.dist=0;e.x=0}window.__apexPartyRef.set({players:{[S.myId]:e}},{merge:true});}catch(e){}},400);}
+ window.__apexPartyRef=ref;window.__apexPartyApproved=function(){return approved};window.__apexPartySyncState={getRoom:function(){return room},myId:myId,myEntry:myEntry,resetAfterRace:function(){started=false;window.__apexPartyStarted=false;window.__apexMyReady=false;var ps=document.getElementById('privStatus');if(ps)ps.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';try{ref.set({players:{[myId]:myEntry(false)}},{merge:true})}catch(e){}console.log('[party] ready reset after race')}};if(!window.__apexPartySyncStarted){window.__apexPartySyncStarted=true;setInterval(function(){try{var S=window.__apexPartySyncState;if(document.hidden||!S||!S.getRoom()||!window.__apexPartyRef||!(window.__apexPartyApproved&&window.__apexPartyApproved()))return;var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr!=='PLAYING'&&scr!=='PAUSED'&&scr!=='MENU'&&scr!=='GAMEOVER')return;if(scr==='PLAYING'||scr==='PAUSED'){window.__apexPartyWasRacing=true;window.__apexMyReady=true}else if(window.__apexPartyWasRacing){window.__apexPartyWasRacing=false;if(S.resetAfterRace)S.resetAfterRace()}var e=S.myEntry(window.__apexMyReady);if(scr==='MENU'){e.dist=0;e.x=0}window.__apexPartyRef.set({players:{[S.myId]:e}},{merge:true});}catch(e){}},1500);}
  // ghost car render loop — per-frame (rAF) so platform+car+name move smoothly, no 100ms shake
  var ghostName=null,ghostNameText='',ghostPlate=null,ghostPlateCanvas=null,ghostPlateTex=null,ghostPlateKey='',ghostHolder=null,ghostCloneCache={},ghostShownId=null,ghostLastTry=0,ghostLastT=0,ghostPaintKey='';
  var GHOST_CAR_BY_NAME={'CITY BEAT-UP 1.1':'RUSTY_HATCH','90s FAMILY WAGON':'OLD_SEDAN','APEX STREET GT':'STREET_GT','VIPER TURBO RS':'TURBO_RS','PHANTOM V10 TRACK':'PHANTOM_V10','HYPERION W16':'HYPER_X','OMEGA QUANTUM X':'OMEGA_PROTOTYPE','VALKYRIE GTR-X':'APEX_HYPER_GT','ROSSO TAURUS V12':'ROSSO_TAURUS_V12','SUPERFAST 812 V12':'SUPERFAST_812_V12','CYBER ROADSTER':'CYBER_ROADSTER','AERO FLATLINE GT':'AERO_FLATLINE','NEON VIPER X':'NEON_VIPER_X','VOID ARROW R':'VOID_ARROW_R','TOURING BIKE':'BIKE_TOURING','SIDECAR BIKE':'BIKE_SIDECAR','STUNT SCOOTER':'BIKE_HOVER','SOLAR PHANTOM Z':'SOLAR_PHANTOM_Z'};
@@ -6958,7 +6958,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
 };});
 })();
 </script>
-<script>(function(){function upd(){if(!window.__apexDb)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<70000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,10000);setTimeout(upd,1000);setTimeout(upd,4000);})();</script>
+<script>(function(){function upd(){if(!window.__apexDb||document.hidden)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<130000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,60000);setTimeout(upd,1000);})();</script>
 <script>
 /* ===== FRIENDS drawer (Fortnite-style): ESC in lobby only, dims game, right side ===== */
 (function(){
@@ -7110,7 +7110,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  function db(){return window.__apexDb||null}
  function pairId(a,b){return [a,b].sort().map(function(k){return String(k).replace(/\s+/g,'_')}).join('__')}
  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
- function status(msg,color){lastStatusText=msg||'';var el=$('friendsReqStatus');if(el){el.textContent=msg||'';el.style.color=color||'#bae6fd'}}
+ function status(msg,color){if(msg&&/429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(msg))msg='מכסת שרת נגמרה היום, נסה מחר';lastStatusText=msg||'';var el=$('friendsReqStatus');if(el){el.textContent=msg||'';el.style.color=color||'#bae6fd'}}
  function otherKey(l){if(!l.users)return '';return normKey(l.users[0])===myKey?normKey(l.users[1]):normKey(l.users[0])}
  function otherName(l){var k=otherKey(l);return (l.names&&l.names[k])||k}
  function btn(act,id,key,label,bg){return '<button class="btn-race" data-friend-act="'+act+'" data-friend-id="'+esc(id)+'" data-friend-key="'+esc(key)+'" style="background:'+bg+';color:#fff;border:none;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:900;cursor:pointer">'+label+'</button>'}
@@ -7123,7 +7123,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
     +'<div style="display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">'+buttons+'</div></div>';
  }
  function freshPresence(key){var pr=presence[key];
-   return (pr&&pr.inParty&&pr.partyCode&&Date.now()-(pr.t||0)<45000)?pr:null}
+   return (pr&&pr.inParty&&pr.partyCode&&Date.now()-(pr.t||0)<130000)?pr:null}
  function myPartyCode(){var st=window.__apexFriendsParty;
    return (st&&st.code&&st.approved)?st.code:null}
  function empty(t){return '<div style="font-size:13px;font-weight:800;color:#94a3b8">'+t+'</div>'}
@@ -7247,11 +7247,11 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  }
  /* presence: publish my party state so friends see 🟢/⚪ + can request to join */
  function publishPresence(){
-   if(!myKey||!db())return;
+   if(!myKey||!db()||document.hidden)return;
    var st=window.__apexFriendsParty;
    var inParty=!!(st&&st.code&&st.approved);
    var sig=myKey+'|'+(inParty?st.code:'')+'|'+(inParty&&st.isHost?'1':'0');
-   if(sig===presenceSig&&Date.now()-presenceWrittenAt<20000)return;
+   if(sig===presenceSig&&Date.now()-presenceWrittenAt<60000)return;
    presenceSig=sig;presenceWrittenAt=Date.now();
    try{
      db().collection('presence').doc(encodeURIComponent(myKey))
@@ -7329,7 +7329,8 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  function publishDirectory(id){
    id=id||identity();
    if(!id||!db())return;
-   if(dirPublishedFor===id.key&&!dirPublishFailed&&Date.now()-dirPublishedAt<60000)return;
+   if(dirPublishedFor===id.key&&!dirPublishFailed)return; /* once per login */
+   if(dirPublishedFor===id.key&&dirPublishFailed&&Date.now()-dirPublishedAt<60000)return; /* error backoff */
    dirPublishedFor=id.key;dirPublishedAt=Date.now();
    var data={name:id.name,key:id.key,uid:id.uid||null,t:Date.now()};
    var ids=[id.key];var enc=encodeURIComponent(id.key);if(enc!==id.key)ids.push(enc);
@@ -7533,7 +7534,8 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  var lastRestPoll=0,restPollBusy=false;
  async function pollLinksRest(){
    if(!myKey||restPollBusy||document.hidden)return;
-   if(Date.now()-lastRestPoll<5000)return;
+   if(!drawer||drawer.style.transform.indexOf('110%')>=0)return; /* only when drawer open */
+   if(Date.now()-lastRestPoll<20000)return;
    lastRestPoll=Date.now();restPollBusy=true;
    try{
      var body={structuredQuery:{from:[{collectionId:'rooms'}],
