@@ -3552,16 +3552,16 @@
               if (window.__apexCarModels[key] || window.__apexLoadingModels[key]) return;
               window.__apexLoadingModels[key] = true;
               const def = APEX_MODEL_DEFS[key];
-              if (!def) return;
+              if (!def) { window.__apexLoadingModels[key] = false; return; }
               if (def.b64) {
                 fetch(def.url).then(r => r.text()).then(txt => {
                   const bin = atob(txt.trim());
                   const bytes = new Uint8Array(bin.length);
                   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                  gltfLoader.parse(bytes.buffer, '', gltf => addModel(key, gltf), () => {});
-                }).catch(() => {});
+                  gltfLoader.parse(bytes.buffer, '', gltf => addModel(key, gltf), () => { window.__apexLoadingModels[key] = false; });
+                }).catch(() => { window.__apexLoadingModels[key] = false; });
               } else {
-                gltfLoader.load(def.url, gltf => addModel(key, gltf), undefined, () => {});
+                gltfLoader.load(def.url, gltf => addModel(key, gltf), undefined, () => { window.__apexLoadingModels[key] = false; });
               }
             };
 
@@ -6471,6 +6471,7 @@ function db(){return window.__apexDb}
 function carName(){try{return getActiveCar().name}catch(e){return 'רכב'}}
 function carId(){try{return getActiveCar().id}catch(e){return 'STREET_GT'}}
 function myUsername(){try{var u=window.APEX_PLAYER;if(u&&!u.guest&&u.username&&u.username!=='אורח')return String(u.username).slice(0,24)}catch(e){}return null}
+function playerLabel(username,id){if(username)return username;var h=0,str=String(id||'guest');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return 'PLAYER '+(1000+(h%9000))}
 function myEntry(ready){var st=window.__apexGetState?window.__apexGetState():null;return{car:carName(),carId:carId(),username:myUsername(),ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
 /* Big blue Party code badge, top-left (added; menu box kept as-is) */
@@ -6615,17 +6616,21 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
     window.__apexPartyPlayers={};window.__apexGhostData=null;return;
    }
   }
-  var el=document.getElementById('privPlayers');if(el)el.innerHTML='שחקנים ב-Party:<br>'+ids.map(function(i){return (i===myId?'👤 אתה: ':'👥 חבר: ')+(pl[i].username||'PLAYER ---')+' · '+pl[i].car+(pl[i].ready?' ✅':'')}).join('<br>');window.__apexPartyPlayers=pl;
-if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+(reqs[rid].username||'PLAYER ---')+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
+  var el=document.getElementById('privPlayers');if(el)el.innerHTML='שחקנים ב-Party:<br>'+ids.map(function(i){return (i===myId?'👤 אתה: ':'👥 חבר: ')+playerLabel(pl[i].username,i)+' · '+pl[i].car+(pl[i].ready?' ✅':'')}).join('<br>');window.__apexPartyPlayers=pl;
+if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
   var other=ids.filter(function(i){return i!==myId})[0];
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started){started=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other)console.log('[party] ghost data',__gd);window.__apexGhostData=__gd;}
  });
  window.__apexPartyRef=ref;window.__apexPartyApproved=function(){return approved};if(!window.__apexPartySyncStarted){window.__apexPartySyncStarted=true;setInterval(function(){try{if(!room||!window.__apexPartyRef||!(window.__apexPartyApproved&&window.__apexPartyApproved()))return;var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr!=='PLAYING'&&scr!=='PAUSED'&&scr!=='MENU')return;var e=myEntry(scr!=='MENU');if(scr==='MENU'){e.dist=0;e.x=0}window.__apexPartyRef.set({players:{[myId]:e}},{merge:true});}catch(e){}},400);}
- // ghost car render loop
- var ghostName=null,ghostNameText='';
- function setGhostName(name){try{
-  var txt=name||'PLAYER ---';if(ghostName&&ghostNameText===txt)return;ghostNameText=txt;
+ // ghost car render loop — per-frame (rAF) so platform+car+name move smoothly, no 100ms shake
+ var ghostName=null,ghostNameText='',ghostHolder=null,ghostCloneCache={},ghostShownId=null,ghostLastTry=0,ghostLastT=0;
+ var GHOST_CAR_BY_NAME={'CITY BEAT-UP 1.1':'RUSTY_HATCH','90s FAMILY WAGON':'OLD_SEDAN','APEX STREET GT':'STREET_GT','VIPER TURBO RS':'TURBO_RS','PHANTOM V10 TRACK':'PHANTOM_V10','HYPERION W16':'HYPER_X','OMEGA QUANTUM X':'OMEGA_PROTOTYPE','VALKYRIE GTR-X':'APEX_HYPER_GT','ROSSO TAURUS V12':'ROSSO_TAURUS_V12','SUPERFAST 812 V12':'SUPERFAST_812_V12','CYBER ROADSTER':'CYBER_ROADSTER','AERO FLATLINE GT':'AERO_FLATLINE','NEON VIPER X':'NEON_VIPER_X','VOID ARROW R':'VOID_ARROW_R','TOURING BIKE':'BIKE_TOURING','SIDECAR BIKE':'BIKE_SIDECAR','STUNT SCOOTER':'BIKE_HOVER','SOLAR PHANTOM Z':'SOLAR_PHANTOM_Z'};
+ function ghostResolveCarId(g){var defs=window.__apexModelDefs||{};if(g.carId&&defs[g.carId])return g.carId;
+  var nm=String(g.car||'').replace(/[^\x20-\x7E]/g,'').trim();if(GHOST_CAR_BY_NAME[nm])return GHOST_CAR_BY_NAME[nm];
+  return 'STREET_GT'}
+ function setGhostName(name,id){try{
+  var txt=playerLabel(name,id);if(ghostName&&ghostNameText===txt)return;ghostNameText=txt;
   var c=document.createElement('canvas');c.width=512;c.height=128;var x=c.getContext('2d');
   x.fillStyle='rgba(2,10,24,.72)';var r=34;x.beginPath();x.moveTo(10+r,10);x.arcTo(502,10,502,118,r);x.arcTo(502,118,10,118,r);x.arcTo(10,118,10,10,r);x.arcTo(10,10,502,10,r);x.closePath();x.fill();
   x.strokeStyle='#00d2ff';x.lineWidth=5;x.stroke();
@@ -6647,50 +6652,66 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
   var wheelGeo=new THREE.CylinderGeometry(.37,.37,.34,18);wheelGeo.rotateZ(Math.PI/2);
   [[-.95,-1.5],[.95,-1.5],[-.95,1.5],[.95,1.5]].forEach(function(w){var wm=new THREE.Mesh(wheelGeo,darkMat);wm.position.set(w[0],.37,w[1]);g.add(wm)});
   g.position.y=.18;return g}
- if(window.__apexGhostLoopStarted)return;window.__apexGhostLoopStarted=true;setInterval(function(){try{if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene()){if(ghost)ghost.visible=false;return;}
+ function ghostMakeClone(fid,src){ /* cached once per carId: real model, right size, wheels on platform top (y=.18) */
+  if(ghostCloneCache[fid])return ghostCloneCache[fid];
+  var def=(window.__apexModelDefs&&window.__apexModelDefs[fid])||{};
+  var sc=def.scale||1;
+  var clone=src.clone(true);
+  clone.traverse(function(o){o.visible=true;o.frustumCulled=false;
+   var ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+   ms.forEach(function(m){if(m&&m.opacity===0){m.opacity=1;m.transparent=false}})});
+  clone.visible=true;
+  clone.position.set(0,(def.y||0)*sc+0.18,def.z||0);
+  clone.rotation.set(0,def.rotY||0,0);
+  clone.scale.set(sc,sc,sc);
+  try{ /* sanity-fit: normalize length and ground it, whatever units the GLB used */
+   clone.updateMatrixWorld(true);
+   var box=new THREE.Box3().setFromObject(clone),size=box.getSize(new THREE.Vector3());
+   var len=Math.max(size.x,size.z),want=/^BIKE_/.test(fid)?2.3:4.4;
+   if(len>0.01&&(len>want*1.35||len<want*0.6)){var k=want/len;clone.scale.multiplyScalar(k);clone.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(clone)}
+   if(isFinite(box.min.y))clone.position.y+=0.18-box.min.y;
+   console.log('[party] ghost model clone',fid,'size',size.x.toFixed(2),size.y.toFixed(2),size.z.toFixed(2));
+  }catch(e){console.log('[party] ghost clone fit error',e)}
+  ghostCloneCache[fid]=clone;return clone}
+ function ghostTick(now){requestAnimationFrame(ghostTick);try{
+  var dt=Math.min(0.05,Math.max(0.001,(now-(ghostLastT||now))/1000));ghostLastT=now;
+  if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene()){if(ghost)ghost.visible=false;return}
   if(!ghost){ghost=new THREE.Group();var plat=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,0.18,32),new THREE.MeshStandardMaterial({color:0x111827,metalness:.5,roughness:.5}));plat.position.y=0.09;plat.name='plat';ghost.add(plat);
    var ring=new THREE.Mesh(new THREE.TorusGeometry(2.3,.05,10,48),new THREE.MeshBasicMaterial({color:0x00d2ff}));ring.rotation.x=Math.PI/2;ring.position.y=.19;ring.name='platRing';ghost.add(ring);
-   setGhostName(window.__apexGhostData.username);if(ghostName)ghost.add(ghostName);
-   window.__apexGetScene().add(ghost);console.log('[party] ghost group added to scene');}
-  var __fid=window.__apexGhostData.carId||'STREET_GT';
+   ghostHolder=new THREE.Group();ghostHolder.name='ghostCarHolder';ghost.add(ghostHolder);
+   setGhostName(window.__apexGhostData.username,window.__apexGhostData.id);if(ghostName)ghost.add(ghostName);
+   window.__apexGetScene().add(ghost);console.log('[party] ghost group added to scene')}
+  var g=window.__apexGhostData,__fid=ghostResolveCarId(g);
   var __src=window.__apexCarModels&&window.__apexCarModels[__fid];
-  if(!__src&&window.__apexLoadCarModel)window.__apexLoadCarModel(__fid);
-  if(ghost.userData.carId!==__fid||(__src&&ghost.userData.cloneId!==__fid)){
-   while(ghost.children.length>3)ghost.remove(ghost.children[3]);
-   if(__src){
-    /* המודל המקורי מוסתר כשהוא לא הרכב הנבחר (refresh) — ההעתק חייב להיראות,
-       עם טרנספורם נקי מה-def ולא מהמצב של הרכב הנבחר. */
-    var __def=(window.__apexModelDefs&&window.__apexModelDefs[__fid])||{};
-    var __sc=__def.scale||1;
-    var __clone=__src.clone(true);
-    __clone.traverse(function(o){o.visible=true;o.frustumCulled=false});console.log('[party] ghost model clone',__fid);
-    __clone.visible=true;
-    __clone.position.set(0,(__def.y||0)*__sc+0.18,__def.z||0);
-    __clone.rotation.set(0,__def.rotY||0,0);
-    __clone.scale.set(__sc,__sc,__sc);
-    ghost.add(__clone);ghost.userData.cloneId=__fid;
-   }else{
-    var __fb=ghostFallbackCar(__fid);__fb.traverse(function(o){o.visible=true;o.frustumCulled=false});ghost.add(__fb);ghost.userData.cloneId=null;console.log('[party] ghost fallback car',__fid);
-   }
-   ghost.userData.carId=__fid;
-  }
-  setGhostName(window.__apexGhostData.username);if(ghostName&&ghostName.parent!==ghost)ghost.add(ghostName);
-  ghost.children.forEach(function(c){c.visible=true;if(c.traverse)c.traverse(function(o){o.visible=true;o.frustumCulled=false})});
-  var g=window.__apexGhostData,myDist=(window.__apexGetState?window.__apexGetState().distance:0);
-  var scr=window.__apexGetState?window.__apexGetState().screen:'';
+  if(!__src&&window.__apexLoadCarModel&&now-ghostLastTry>6000){ghostLastTry=now;
+   if(window.__apexLoadingModels)window.__apexLoadingModels[__fid]=false; /* stuck/failed load: allow retry */
+   window.__apexLoadCarModel(__fid);console.log('[party] ghost loading model',__fid)}
+  var wantShown=__src?__fid:__fid+'|fallback';
+  if(ghostShownId!==wantShown){ /* swap only on change: fallback -> real model once, then it persists */
+   while(ghostHolder.children.length)ghostHolder.remove(ghostHolder.children[0]);
+   var carObj=__src?ghostMakeClone(__fid,__src):ghostFallbackCar(__fid);
+   carObj.traverse(function(o){o.visible=true;o.frustumCulled=false});carObj.visible=true;
+   ghostHolder.add(carObj);ghostShownId=wantShown;
+   console.log('[party] ghost showing',wantShown)}
+  setGhostName(g.username,g.id);if(ghostName&&ghostName.parent!==ghost)ghost.add(ghostName);
+  var st=window.__apexGetState?window.__apexGetState():null,scr=st?st.screen:'',myDist=st?st.distance:0;
   if(scr==='MENU'){
    ghost.visible=true;
    ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=true});
-   /* לצד רכב השחקן ביחס למצלמת התפריט המסתובבת, באותו עומק וגובה, מעל הפאנל */
-   var __ang=performance.now()*0.00035;
+   /* same angle formula as the orbiting menu camera, updated every frame: smooth, beside player car */
+   var __ang=now*0.00035;
    ghost.position.set(Math.cos(__ang)*3.1,0.22,-0.8-Math.sin(__ang)*3.1);
-   ghost.rotation.y+=0.02;
+   ghost.rotation.y+=dt*0.2;
   }else{
-   ghost.visible=Math.abs(g.dist-myDist)<120;
+   ghost.visible=Math.abs((g.dist||0)-myDist)<120;
    ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=false});
-   ghost.rotation.y=0;var __gx=g.x||0,__gz=-((g.dist||0)-myDist),__px=window.__apexGetState?window.__apexGetState().player.x:0;if(Math.abs(__gz)<4.5&&Math.abs(__gx-__px)<1.9)__gx=__px+(__gx>=__px?2.3:-2.3);ghost.position.set(__gx,0,__gz);
+   ghost.rotation.y=0;var __gx=g.x||0,__gz=-((g.dist||0)-myDist),__px=st&&st.player?st.player.x:0;
+   if(Math.abs(__gz)<4.5&&Math.abs(__gx-__px)<1.9)__gx=__px+(__gx>=__px?2.3:-2.3);
+   if(Math.abs(ghost.position.z-__gz)>30||Math.abs(ghost.position.x-__gx)>30)ghost.position.set(__gx,0,__gz);
+   else{var k=1-Math.exp(-dt*8);ghost.position.x+=(__gx-ghost.position.x)*k;ghost.position.z+=(__gz-ghost.position.z)*k;ghost.position.y=0}
   }
- }catch(e){}},100);
+ }catch(e){}}
+ if(window.__apexGhostLoopStarted)return;window.__apexGhostLoopStarted=true;requestAnimationFrame(ghostTick);
 };});
 })();
 </script>
