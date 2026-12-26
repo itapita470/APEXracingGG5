@@ -3345,7 +3345,7 @@
               const t = BATTLE_PASS_TIERS.find(x => x.type === 'SKIN' && x.skinId === saveData.equippedSkin);
               if (t) hood = t.hood;
             }
-            return { color: saveData.carColor || null, paintOverride: !!saveData.paintOverride, shopEquipped: saveData.shopEquipped || null, skinHood: hood || null };
+            return { color: saveData.carColor || null, paintOverride: !!saveData.paintOverride, shopEquipped: saveData.shopEquipped || null, skinHood: hood || null, plateText: String(saveData.plateText || window.__apexUsername || 'ITAI').slice(0, 10), plateOn: !c.bike && (saveData.shopOwned || []).includes('plate') && !(saveData.shopOff || []).includes('plate') };
           };
           window.__apexRefreshCarModel = function() {
             const want = window.__apexModelForCar();
@@ -6488,8 +6488,8 @@ function carId(){try{return window.__apexEquippedCar().id}catch(e){try{return wi
 function myUsername(){try{var u=window.APEX_PLAYER;if(u&&!u.guest&&u.username&&u.username!=='אורח')return String(u.username).slice(0,24)}catch(e){}return null}
 function playerLabel(username,id){if(username)return username;var h=0,str=String(id||'guest');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return 'PLAYER '+(1000+(h%9000))}
 window.__apexMyReady=false;
-function myPaint(){try{return window.__apexEquippedPaint()}catch(e){return{color:null,paintOverride:false,shopEquipped:null,skinHood:null}}}
-function myEntry(ready){if(ready===undefined)ready=window.__apexMyReady;var st=window.__apexGetState?window.__apexGetState():null;var pt=myPaint();return{car:carName(),carId:carId(),color:pt.color,paintOverride:pt.paintOverride,shopEquipped:pt.shopEquipped,skinHood:pt.skinHood,username:myUsername(),voiceOn:!!window.__apexVoiceOn,ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
+function myPaint(){try{return window.__apexEquippedPaint()}catch(e){return{color:null,paintOverride:false,shopEquipped:null,skinHood:null,plateText:null,plateOn:false}}}
+function myEntry(ready){if(ready===undefined)ready=window.__apexMyReady;var st=window.__apexGetState?window.__apexGetState():null;var pt=myPaint();return{car:carName(),carId:carId(),color:pt.color,paintOverride:pt.paintOverride,shopEquipped:pt.shopEquipped,skinHood:pt.skinHood,plateText:pt.plateText||null,plateOn:!!pt.plateOn,username:myUsername(),voiceOn:!!window.__apexVoiceOn,ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
 /* Big blue Party code badge, top-left (added; menu box kept as-is) */
 window.__apexShowPartyCode=function(code){try{
@@ -6509,7 +6509,7 @@ window.__apexHidePartyCode=function(){try{var b=document.getElementById('apexPar
 btn.style.display='none';document.getElementById('btnPartyCreate').onclick=function(){window.__partyAct='1';btn.click()};document.getElementById('btnPartyJoin').onclick=function(){window.__partyAct='2';btn.click()};btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
  window.__apexMyReady=false;var act=window.__partyAct||'1';var code;if(act.trim()==='2'){code=prompt('הקלד את קוד ה-Party:','');if(!code)return;}else{code=Math.random().toString(36).slice(2,7);}code=code.toUpperCase().trim();room=code;
  var ref=db().collection('rooms').doc(code);
- try{if(act.trim()==='2'){var __pt=myPaint();await ref.set({requests:{[myId]:{car:carName(),carId:carId(),color:__pt.color,paintOverride:__pt.paintOverride,shopEquipped:__pt.shopEquipped,skinHood:__pt.skinHood,username:myUsername(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:myEntry(false)},host:myId},{merge:true});}}
+ try{if(act.trim()==='2'){var __pt=myPaint();await ref.set({requests:{[myId]:{car:carName(),carId:carId(),color:__pt.color,paintOverride:__pt.paintOverride,shopEquipped:__pt.shopEquipped,skinHood:__pt.skinHood,plateText:__pt.plateText||null,plateOn:!!__pt.plateOn,username:myUsername(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:myEntry(false)},host:myId},{merge:true});}}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
  var isHost=(act.trim()!=='2'),approved=isHost,reqSeen=false,joinSentAt=Date.now(),uiShown=false;
  function leaveParty(msg){try{voiceStop()}catch(e){} try{ref.update({['players.'+myId]:firebase.firestore.FieldValue.delete(),['requests.'+myId]:firebase.firestore.FieldValue.delete()})}catch(e){} room=null;started=false;window.__apexPartyStarted=false;window.__apexPartyWasRacing=false;approved=false;window.__apexMyReady=false;window.__apexGhostData=null;window.__apexPartyPlayers={};if(unsub)unsub();box.classList.add('hidden');window.__apexHidePartyCode();if(msg)alert(msg)}
@@ -6672,15 +6672,20 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
     window.__apexPartyPlayers={};window.__apexGhostData=null;return;
    }
   }
-  var __now=Date.now();ids=ids.filter(function(i){return i===myId||__now-(pl[i].t||0)<20000});console.log('[party] snapshot',ids.map(function(i){return i+(i===myId?'(me)':'')+' car='+(pl[i].carId||pl[i].car)+' ready='+!!pl[i].ready+' age='+Math.round((__now-(pl[i].t||0))/1000)+'s'}).join(' | '));var el=document.getElementById('privPlayers');if(el)el.innerHTML='שחקנים ב-Party:<br>'+ids.map(function(i){return (i===myId?'👤 אתה: ':'👥 חבר: ')+playerLabel(pl[i].username,i)+' · '+(pl[i].car||'')+(pl[i].ready?' · <b style="color:#4ade80">✅ READY</b>':' · <span style="color:#fbbf24">⏳ לא מוכן</span>')}).join('<br>');window.__apexPartyPlayers=pl;
-if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
+  var __now=Date.now();ids=ids.filter(function(i){return i===myId||__now-(pl[i].t||0)<20000});
+  /* stable order: host first, then by id — Firestore key order changes on every sync write, which flipped friend/you in a loop */
+  ids.sort(function(a,b){var ah=(d.host===a)?0:1,bh=(d.host===b)?0:1;if(ah!==bh)return ah-bh;return a<b?-1:(a>b?1:0)});
+  console.log('[party] snapshot',ids.map(function(i){return i+(i===myId?'(me)':'')+' car='+(pl[i].carId||pl[i].car)+' ready='+!!pl[i].ready+' age='+Math.round((__now-(pl[i].t||0))/1000)+'s'}).join(' | '));
+  var el=document.getElementById('privPlayers');if(el){var __html='שחקנים ב-Party:<br>'+ids.map(function(i){return (i===myId?'👤 אתה: ':'👥 חבר: ')+playerLabel(pl[i].username,i)+' · '+(pl[i].car||'')+(pl[i].ready?' · <b style="color:#4ade80">✅ READY</b>':' · <span style="color:#fbbf24">⏳ לא מוכן</span>')}).join('<br>');if(el.__lastHtml!==__html){el.__lastHtml=__html;el.innerHTML=__html}}
+  window.__apexPartyPlayers=pl;
+if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,plateText:reqs[rid].plateText||null,plateOn:!!reqs[rid].plateOn,username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
   var other=ids.filter(function(i){return i!==myId}).sort(function(a,b){return (pl[b].t||0)-(pl[a].t||0)})[0];if(!other){window.__apexGhostData=null;if(started||window.__apexMyReady){started=false;window.__apexPartyStarted=false;var __scr0=window.__apexGetState?window.__apexGetState().screen:'';if(__scr0==='MENU'||__scr0==='GAMEOVER'){window.__apexMyReady=false;var __ps0=document.getElementById('privStatus');if(__ps0)__ps0.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';console.log('[party] friend left - ready reset')}}}
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started&&(window.__apexGetState?window.__apexGetState().screen:'MENU')==='MENU'){started=true;window.__apexPartyStarted=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other||window.__apexGhostData.carId!==__gd.carId){console.log('[party] friend car',__gd.carId,__gd.car);try{var __fid0=ghostResolveCarId(__gd);if(window.__apexLoadCarModel&&!(window.__apexCarModels&&window.__apexCarModels[__fid0]))window.__apexLoadCarModel(__fid0)}catch(e){}}window.__apexGhostData=__gd;}
  });
  window.__apexPartyRef=ref;window.__apexPartyApproved=function(){return approved};window.__apexPartySyncState={getRoom:function(){return room},myId:myId,myEntry:myEntry,resetAfterRace:function(){started=false;window.__apexPartyStarted=false;window.__apexMyReady=false;var ps=document.getElementById('privStatus');if(ps)ps.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';try{ref.set({players:{[myId]:myEntry(false)}},{merge:true})}catch(e){}console.log('[party] ready reset after race')}};if(!window.__apexPartySyncStarted){window.__apexPartySyncStarted=true;setInterval(function(){try{var S=window.__apexPartySyncState;if(!S||!S.getRoom()||!window.__apexPartyRef||!(window.__apexPartyApproved&&window.__apexPartyApproved()))return;var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr!=='PLAYING'&&scr!=='PAUSED'&&scr!=='MENU'&&scr!=='GAMEOVER')return;if(scr==='PLAYING'||scr==='PAUSED'){window.__apexPartyWasRacing=true;window.__apexMyReady=true}else if(window.__apexPartyWasRacing){window.__apexPartyWasRacing=false;if(S.resetAfterRace)S.resetAfterRace()}var e=S.myEntry(window.__apexMyReady);if(scr==='MENU'){e.dist=0;e.x=0}window.__apexPartyRef.set({players:{[S.myId]:e}},{merge:true});}catch(e){}},400);}
  // ghost car render loop — per-frame (rAF) so platform+car+name move smoothly, no 100ms shake
- var ghostName=null,ghostNameText='',ghostHolder=null,ghostCloneCache={},ghostShownId=null,ghostLastTry=0,ghostLastT=0,ghostPaintKey='';
+ var ghostName=null,ghostNameText='',ghostPlate=null,ghostPlateCanvas=null,ghostPlateTex=null,ghostPlateKey='',ghostHolder=null,ghostCloneCache={},ghostShownId=null,ghostLastTry=0,ghostLastT=0,ghostPaintKey='';
  var GHOST_CAR_BY_NAME={'CITY BEAT-UP 1.1':'RUSTY_HATCH','90s FAMILY WAGON':'OLD_SEDAN','APEX STREET GT':'STREET_GT','VIPER TURBO RS':'TURBO_RS','PHANTOM V10 TRACK':'PHANTOM_V10','HYPERION W16':'HYPER_X','OMEGA QUANTUM X':'OMEGA_PROTOTYPE','VALKYRIE GTR-X':'APEX_HYPER_GT','ROSSO TAURUS V12':'ROSSO_TAURUS_V12','SUPERFAST 812 V12':'SUPERFAST_812_V12','CYBER ROADSTER':'CYBER_ROADSTER','AERO FLATLINE GT':'AERO_FLATLINE','NEON VIPER X':'NEON_VIPER_X','VOID ARROW R':'VOID_ARROW_R','TOURING BIKE':'BIKE_TOURING','SIDECAR BIKE':'BIKE_SIDECAR','STUNT SCOOTER':'BIKE_HOVER','SOLAR PHANTOM Z':'SOLAR_PHANTOM_Z'};
  function ghostResolveCarId(g){var defs=window.__apexModelDefs||{};if(g.carId&&defs[g.carId])return g.carId;
   var nm=String(g.car||'').replace(/[^\x20-\x7E]/g,'').trim();if(GHOST_CAR_BY_NAME[nm])return GHOST_CAR_BY_NAME[nm];
@@ -6743,6 +6748,37 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    console.log('[party] ghost model clone',fid,'size',size.x.toFixed(2),size.y.toFixed(2),size.z.toFixed(2));
   }catch(e){console.log('[party] ghost clone fit error',e)}
   ghostCloneCache[fid]=clone;return clone}
+ function ghostEnsurePlate(){try{
+  if(ghostPlate)return ghostPlate;
+  ghostPlateCanvas=document.createElement('canvas');ghostPlateCanvas.width=512;ghostPlateCanvas.height=128;
+  ghostPlateTex=new THREE.CanvasTexture(ghostPlateCanvas);
+  ghostPlate=new THREE.Mesh(new THREE.PlaneGeometry(1.25,0.36),new THREE.MeshBasicMaterial({map:ghostPlateTex,side:THREE.DoubleSide}));
+  ghostPlate.name='ghostPlate';ghostPlate.position.set(0,0.84,2.3);ghostPlate.frustumCulled=false;ghostPlate.renderOrder=6;
+  return ghostPlate;
+ }catch(e){console.log('[party] ghost plate error',e);return null}}
+ function ghostUpdatePlate(g,scr){try{
+  var plate=ghostEnsurePlate();if(!plate||!ghost)return;
+  if(plate.parent!==ghost)ghost.add(plate);
+  var txt=String((g&&g.plateText)||'').slice(0,10);
+  var on=!!(g&&g.plateOn&&txt);
+  plate.visible=on;
+  plate.position.set(0,scr==='MENU'?0.84:0.62,2.3);
+  var key=txt+'|'+(on?1:0);
+  if(ghostPlateKey===key)return;ghostPlateKey=key;
+  if(!on)return;
+  var px=ghostPlateCanvas.getContext('2d');
+  px.fillStyle='#f7c948';px.fillRect(0,0,512,128);
+  px.fillStyle='#1d4ed8';px.fillRect(0,0,64,128);
+  px.fillStyle='#fff';px.font='bold 30px Arial';px.textAlign='center';
+  px.fillText('IL',32,58);
+  px.font='16px Arial';px.fillText('ישראל',32,86);
+  px.strokeStyle='#111';px.lineWidth=8;px.strokeRect(4,4,504,120);
+  px.fillStyle='#111';var fs=64;px.font='900 '+fs+'px Arial';
+  while(fs>24&&px.measureText(txt).width>420){fs-=4;px.font='900 '+fs+'px Arial'}
+  px.fillText(txt,288,86);
+  ghostPlateTex.needsUpdate=true;
+  console.log('[party] ghost plate',txt);
+ }catch(e){console.log('[party] ghost plate update error',e)}}
  function ghostTick(now){requestAnimationFrame(ghostTick);try{
   var dt=Math.min(0.05,Math.max(0.001,(now-(ghostLastT||now))/1000));ghostLastT=now;
   if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene()){if(ghost)ghost.visible=false;return}
@@ -6767,6 +6803,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
   if(ghostPaintKey!==__pk&&ghostHolder.children.length){ghostPaintKey=__pk;ghostApplyPaint(ghostHolder.children[0],g,__fid)}
   setGhostName(g.username,g.id);if(ghostName&&ghostName.parent!==ghost)ghost.add(ghostName);
   var st=window.__apexGetState?window.__apexGetState():null,scr=st?st.screen:'',myDist=st?st.distance:0;
+  ghostUpdatePlate(g,scr);
   if(scr==='MENU'){
    ghost.visible=true;
    ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=true});
