@@ -1263,7 +1263,7 @@
       function setMessage(msg, ok) {
         if (!msg) { errorBox.classList.add('hidden'); errorBox.textContent = ''; return; }
         errorBox.textContent = msg;
-        errorBox.className = 'text-sm font-bold px-3 py-2 mb-4 border ' + (ok
+        errorBox.className = 'text-sm font-bold px-3 py-2 mb-4 border whitespace-pre-line leading-relaxed ' + (ok
           ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/40'
           : 'text-rose-400 bg-rose-500/10 border-rose-500/40');
       }
@@ -1386,14 +1386,66 @@
         passwordInput.focus();
       });
       document.getElementById('loginGuest').addEventListener('click', finishGuest);
-      document.getElementById('loginReset').addEventListener('click', async () => {
-        const email = emailInput.value.trim();
+      const resetBtn = document.getElementById('loginReset');
+      let resetCooldownUntil = 0;
+      let resetCooldownTimer = null;
+      function updateResetCooldown() {
+        const left = Math.ceil((resetCooldownUntil - Date.now()) / 1000);
+        if (left > 0) {
+          resetBtn.disabled = true;
+          resetBtn.textContent = 'שלח שוב בעוד ' + left + ' שניות';
+          resetBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        } else {
+          resetBtn.disabled = false;
+          resetBtn.textContent = 'שכחתי סיסמה';
+          resetBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          if (resetCooldownTimer) { clearInterval(resetCooldownTimer); resetCooldownTimer = null; }
+        }
+      }
+      resetBtn.addEventListener('click', async () => {
+        if (Date.now() < resetCooldownUntil) { updateResetCooldown(); return; }
+        const email = emailInput.value.trim().toLowerCase();
         if (!email) { setError('הקלד קודם את האימייל שלך, ואז לחץ "שכחתי סיסמה".'); emailInput.focus(); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { setError('כתובת האימייל לא נראית תקינה. בדוק שאין טעות או רווח, למשל name@gmail.com'); emailInput.focus(); emailInput.select(); return; }
         if (!auth) { setError('החשבונות עדיין לא חוברו לשרת.'); return; }
+        resetBtn.disabled = true;
+        resetBtn.textContent = 'שולח קישור...';
+        resetBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        setMessage('שולח קישור לאיפוס סיסמה...', true);
         try {
-          await auth.sendPasswordResetEmail(email);
-          setMessage('שלחנו קישור לאיפוס סיסמה לאימייל שלך 📧', true);
-        } catch (err) { setError(hebrewAuthError(err)); }
+          const actionCodeSettings = location.hostname === 'itapita470.github.io'
+            ? { url: location.origin + location.pathname, handleCodeInApp: false }
+            : null;
+          try {
+            if (actionCodeSettings) await auth.sendPasswordResetEmail(email, actionCodeSettings);
+            else await auth.sendPasswordResetEmail(email);
+          } catch (err) {
+            const code = (err && err.code) || '';
+            if (actionCodeSettings && /continue-uri|unauthorized-domain/.test(code)) {
+              await auth.sendPasswordResetEmail(email);
+            } else throw err;
+          }
+          resetCooldownUntil = Date.now() + 60000;
+          updateResetCooldown();
+          resetCooldownTimer = setInterval(updateResetCooldown, 250);
+          setMessage('שלחנו קישור לאיפוס סיסמה אל ' + email + ' 📧\n' +
+            'המייל מגיע מ־noreply@apex-cutter.firebaseapp.com\n' +
+            'אם לא רואים אותו תוך כמה דקות, בדוק בתיקיות ספאם / דואר זבל וקידום מכירות.\n' +
+            'ודא שזה בדיוק האימייל שאיתו נרשמת למשחק.', true);
+        } catch (err) {
+          resetBtn.disabled = false;
+          resetBtn.textContent = 'שכחתי סיסמה';
+          resetBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          const code = (err && err.code) || '';
+          if (code === 'auth/user-not-found') {
+            setError('לא נמצא חשבון עם האימייל הזה. בדוק שזה האימייל שאיתו נרשמת, או הירשם מחדש.');
+          } else if (code === 'auth/too-many-requests') {
+            resetCooldownUntil = Date.now() + 60000;
+            updateResetCooldown();
+            resetCooldownTimer = setInterval(updateResetCooldown, 250);
+            setError('נשלחו יותר מדי בקשות. חכה דקה, ובינתיים בדוק בספאם / דואר זבל את המייל מ־noreply@apex-cutter.firebaseapp.com');
+          } else setError(hebrewAuthError(err));
+        }
       });
       [usernameInput, emailInput, passwordInput, confirmInput].forEach(el =>
         el.addEventListener('input', () => setError('')));
