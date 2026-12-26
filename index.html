@@ -9156,20 +9156,21 @@ function buildCity(){
   scene.add(g);ramps.push({x:r[0],z:r[1],heading:r[2],len:16,h:3.4,w:7});
  });
  // people on sidewalks
- var pCount=quality()==='low'?14:quality()==='medium'?26:40;
+ var pCount=quality()==='low'?24:quality()==='medium'?48:72;
  for(var i=0;i<pCount;i++){
   var p=makePerson(i),vertical=i%2===0,line=coords[i%coords.length]+(i%4<2?-10.5:10.5);
-  p.vertical=vertical;p.line=line;p.pos=-220+((i*53)%440);p.dir=i%3?1:-1;p.speed=1.1+(i%5)*0.18;
+  p.vertical=vertical;p.line=line;p.targetLine=line;p.pos=-228+((i*37)%456);p.dir=i%3?1:-1;p.speed=1.1+(i%5)*0.18;
   p.bubble=makeBubble(p.g,2.45);p.reactT=0;p.jumpT=0;p.sideOff=0;p.shoutCd=0;
   scene.add(p.g);people.push(p);
  }
  // light traffic loops
- var tCount=quality()==='low'?3:7;
+ var tCount=quality()==='low'?6:quality()==='medium'?12:18;
  for(var j=0;j<tCount;j++){
   var tc=makeCar(['#3b82f6','#e5e7eb','#22c55e','#f59e0b','#a855f7','#ef4444','#14b8a6'][j%7],null,null,'traffic',j);
   scene.add(tc);
   var driver=makePerson(30+j);driver.g.visible=false;scene.add(driver.g);driver.bubble=makeBubble(driver.g,2.45);
-  traffic.push({g:tc,vertical:j%2===0,line:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),baseLine:coords[(j*2+1)%coords.length]+(j%4<2?4.5:-4.5),pos:-220+j*55,dir:j%4<2?1:-1,speed:9+j,baseSpeed:9+j,curSpeed:9+j,state:'drive',health:100,waitT:0,honkT:0,exitT:0,getsOut:j%2===0,driver:driver,bubble:makeBubble(tc,3.1),laneOff:0});
+  var tDir=j%4<2?1:-1,tRoad=coords[(j*3+1)%coords.length],tLine=tRoad+(tDir>0?4.5:-4.5);
+  traffic.push({g:tc,vertical:j%2===0,line:tLine,baseLine:tLine,pos:-200+((j*67)%400),dir:tDir,speed:8+(j%6),baseSpeed:8+(j%6),curSpeed:8+(j%6),state:'drive',health:100,waitT:0,honkT:0,exitT:0,getsOut:j%2===0,driver:driver,bubble:makeBubble(tc,3.1),laneOff:0,turn:null,lastCross:999});
  }
  myCar=makeCar(myColor(),null,myCarId(),'player',1);scene.add(myCar);
 }
@@ -9533,14 +9534,23 @@ function honkSound(dist){
 
 /* Cartoon run-over: fast hit -> tumble + stars + shout, lies a few seconds,
    gets up and limps/runs away. Slow contact just pushes aside. No gore. */
-var owHitCount=0,owHitScore=0,owHitFxT=null;
+/* Goal is NOT to hit anyone: clean-driving streak, no points for hits */
+var owClean={dist:0,time:0,near:0,best:0},owHitFxT=null;
 var OW_HIT_SHOUTS=['איי!','וואו וואו!','הרגל שלי!','מי נתן לך רישיון?!','אני בסדר... בערך'];
-function owHitHud(fx){
+function owHitHud(fx,warn){
  var el=window.__owHitsEl;
- if(el)el.textContent='פגיעות: '+owHitCount+' · נקודות: '+owHitScore;
+ if(el){el.textContent='נהיגה נקייה: '+Math.floor(owClean.dist)+'מ׳ · '+Math.floor(owClean.time)+'ש׳ · כמעט: '+owClean.near;
+  el.style.color=warn?'#f87171':'#a7f3d0';}
  var f=window.__owHitFxEl;
- if(f&&fx){f.textContent=fx;f.style.opacity='1';
-  clearTimeout(owHitFxT);owHitFxT=setTimeout(function(){f.style.opacity='0'},1100);}
+ if(f&&fx){f.textContent=fx;f.style.color=warn?'#f87171':'#fde047';
+  f.style.textShadow=warn?'3px 3px 0 #7f1d1d':'3px 3px 0 #b45309';
+  f.style.opacity='1';
+  clearTimeout(owHitFxT);owHitFxT=setTimeout(function(){f.style.opacity='0'},1400);}
+}
+function owBreakStreak(msg){
+ owClean.best=Math.max(owClean.best,owClean.dist);
+ owClean.dist=0;owClean.time=0;
+ owHitHud(msg,true);
 }
 function owBoing(){
  try{
@@ -9584,7 +9594,7 @@ function owStartHit(p,x,z){
  var dl=Math.sqrt(p.hit.dirX*p.hit.dirX+p.hit.dirZ*p.hit.dirZ)||1;
  p.hit.dirX/=dl;p.hit.dirZ/=dl;
  owEnsureStars(p).visible=true;
- owHitCount++;owHitScore+=100;owHitHud('בום! +100');
+ owBreakStreak('אזהרה! פגעת באדם — הרצף אופס');
  owBoing();
  if(p.bubble)p.bubble.say(OW_HIT_SHOUTS[Math.floor(Math.random()*OW_HIT_SHOUTS.length)],2.2);
 }
@@ -9599,7 +9609,7 @@ function owCheckHit(p,x,z){
   var nx=d>0.01?dx/d:1,nz=d>0.01?dz/d:0;
   p.pushX=(p.pushX||0)+nx*push;p.pushZ=(p.pushZ||0)+nz*push;
   p.stumbleT=0.7;
-  if((p.pushCd||0)<=0){p.pushCd=2.5;owHitScore+=10;owHitHud('דחיפה +10');
+  if((p.pushCd||0)<=0){p.pushCd=2.5;owBreakStreak('אזהרה! דחפת אדם — הרצף אופס');
    if(p.bubble)p.bubble.say('היי, בעדינות!',1.4);}
   return false;
  }
@@ -9727,6 +9737,9 @@ function step(dt){
   if(owCheckHit(p,bx,bz)){owStepHit(p,0.001,now);return;}
   var bdx=bx-me.x,bdz=bz-me.z,bd=Math.sqrt(bdx*bdx+bdz*bdz);
   p.shoutCd=Math.max(0,(p.shoutCd||0)-dt);
+  p.nearCd=Math.max(0,(p.nearCd||0)-dt);
+  if(bd>2.6&&bd<4.6&&Math.abs(me.speed)>10&&p.nearCd<=0){
+   p.nearCd=6;owClean.near++;owHitHud('כמעט! בזהירות');}
   /* react: fast car close -> jump aside + shout + run; slow close -> step aside */
   if(bd<8&&Math.abs(me.speed)>7&&p.reactT<=0){
    p.reactT=1.6;p.jumpT=0.45;
@@ -9736,13 +9749,48 @@ function step(dt){
   p.reactT=Math.max(0,p.reactT-dt);p.jumpT=Math.max(0,p.jumpT-dt);
   if(p.reactT<=0)p.sideOff*=Math.max(0,1-dt*1.5);
   var runMul=p.reactT>0?3.2:1;
-  p.pos+=p.dir*p.speed*runMul*dt;if(p.pos>235)p.pos=-235;if(p.pos<-235)p.pos=235;
+  /* continuous sidewalk loops: turn around at city ends (switching sidewalk
+     side gradually) and sometimes turn at intersections — never teleport */
+  if(p.targetLine==null)p.targetLine=p.line;
+  p.line+=(p.targetLine-p.line)*Math.min(1,dt*0.7);
+  var prevPos=p.pos;
+  if(!p.walkTurn){
+   p.pos+=p.dir*p.speed*runMul*dt;
+   if(p.pos>232||p.pos<-232){
+    p.pos=Math.max(-232,Math.min(232,p.pos));p.dir*=-1;
+    var rc=Math.round((p.line-30)/60)*60+30;
+    p.targetLine=rc+(p.line>rc?-10.5:10.5);
+   }else if(p.reactT<=0){
+    var coordsW=[-210,-150,-90,-30,30,90,150,210];
+    for(var ci2=0;ci2<coordsW.length;ci2++){
+     var cc=coordsW[ci2];
+     if((prevPos-cc)*(p.pos-cc)<0&&Math.random()<0.38){
+      var nDir=Math.random()<0.5?1:-1,nLine=cc+(Math.random()<0.5?-10.5:10.5);
+      var fx=p.vertical?p.line:p.pos,fz=p.vertical?p.pos:p.line;
+      var nVert=!p.vertical,nPos=p.line;
+      p.walkTurn={t:0,dur:2.6,fx:fx,fz:fz,
+       tx:nVert?nLine:nPos,tz:nVert?nPos:nLine,
+       vertical:nVert,line:nLine,pos:nPos,dir:nDir};
+      break;
+     }
+    }
+   }
+  }
   var x=(p.vertical?p.line+p.sideOff:p.pos)+(p.pushX||0),z=(p.vertical?p.pos:p.line+p.sideOff)+(p.pushZ||0);
+  if(p.walkTurn){
+   var wt=p.walkTurn;wt.t+=dt/runMul;
+   var wf=Math.min(1,wt.t/wt.dur),we=wf*wf*(3-2*wf);
+   x=wt.fx+(wt.tx-wt.fx)*we+(p.pushX||0);
+   z=wt.fz+(wt.tz-wt.fz)*we+(p.pushZ||0);
+   p._walkYaw=Math.atan2(-(wt.tx-wt.fx),-(wt.tz-wt.fz));
+   if(wf>=1){p.vertical=wt.vertical;p.line=wt.line;p.targetLine=wt.line;
+    p.pos=wt.pos;p.dir=wt.dir;p.walkTurn=null;}
+  }
   var jumpY=p.jumpT>0?Math.sin((0.45-p.jumpT)/0.45*Math.PI)*0.55:0;
   p.g.position.set(x,jumpY,z);
   p.bubble.step(dt);
   if(p.reactT>0||p.stumbleT>0){p.aL.rotation.z=2.4;p.aR.rotation.z=-2.4;}
-  p.g.rotation.y=p.vertical?(p.dir>0?Math.PI:0):(p.dir>0?-Math.PI/2:Math.PI/2);
+  p.g.rotation.y=p.walkTurn?p._walkYaw:(p.vertical?(p.dir>0?Math.PI:0):(p.dir>0?-Math.PI/2:Math.PI/2));
   /* natural gait: stride freq from speed, opposite arm swing, knee bend in
      swing phase, ankle roll, hip sway/yaw, double-bob, slight forward lean */
   p.gait=(p.gait||p.phase)+dt*(2.1+p.speed*runMul*2.7);
@@ -9833,12 +9881,66 @@ function step(dt){
   }
   if(t.state!=='around'&&t.laneOff!==0)t.laneOff*=Math.max(0,1-dt*1.2);
   t.line=t.baseLine+t.laneOff*(t.dir>0?1:-1);
-  t.pos+=t.dir*t.curSpeed*dt;if(t.pos>240)t.pos=-240;if(t.pos<-240)t.pos=240;
-  var x=t.vertical?t.line:t.pos,z=t.vertical?t.pos:t.line;
+  /* car-following: keep gaps so denser traffic does not overlap */
+  if(t.state==='drive'&&!t.turn){
+   for(var fi=0;fi<traffic.length;fi++){var o=traffic[fi];if(o===t)continue;
+    if(o.vertical===t.vertical&&o.dir===t.dir&&Math.abs(o.baseLine-t.baseLine)<2){
+     var gap=(o.pos-t.pos)*t.dir;
+     if(gap>0&&gap<17)t.curSpeed=Math.min(t.curSpeed,Math.max(0,(gap-8)*0.9));
+    }}
+  }
+  /* continuous routes: turn at intersections (smooth arc), forced turn at
+     the last intersection before the city edge — cars never teleport away */
+  var x,z,yawBase=null;
+  if(t.turn){
+   var tn=t.turn;tn.t+=dt;
+   var tf=Math.min(1,tn.t/tn.dur),te=tf*tf*(3-2*tf),tu=1-te;
+   x=tu*tu*tn.fx+2*tu*te*tn.cx+te*te*tn.tx;
+   z=tu*tu*tn.fz+2*tu*te*tn.cz+te*te*tn.tz;
+   var dyaw=tn.tyaw-tn.fyaw;while(dyaw>Math.PI)dyaw-=2*Math.PI;while(dyaw<-Math.PI)dyaw+=2*Math.PI;
+   yawBase=tn.fyaw+dyaw*te;
+   t.curSpeed=Math.min(t.curSpeed+4*dt,6.5);
+   if(tf>=1){t.vertical=tn.vertical;t.baseLine=tn.baseLine;t.line=tn.baseLine;
+    t.pos=tn.pos;t.dir=tn.dir;t.laneOff=0;t.turn=null;t.lastCross=999;
+    if(t.state==='drive')t.curSpeed=Math.max(t.curSpeed,5);}
+  }else{
+   var prevTPos=t.pos;
+   t.pos+=t.dir*t.curSpeed*dt;
+   x=t.vertical?t.line:t.pos;z=t.vertical?t.pos:t.line;
+   if(t.state==='drive'&&t.curSpeed>2){
+    var coordsT=[-210,-150,-90,-30,30,90,150,210];
+    for(var ti2=0;ti2<coordsT.length;ti2++){
+     var tc2=coordsT[ti2];
+     if((prevTPos-tc2)*(t.pos-tc2)<0&&t.lastCross!==tc2){
+      t.lastCross=tc2;
+      var force=Math.abs(tc2)>=210;
+      if(force||Math.random()<0.5){
+       var nDir2=Math.abs(t.line)>180?(t.line>0?-1:1):(Math.random()<0.5?1:-1),nVert2=!t.vertical;
+       var nBase=tc2+(nDir2>0?4.5:-4.5);
+       var fyaw=t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2);
+       var tyaw=nVert2?(nDir2>0?Math.PI:0):(nDir2>0?-Math.PI/2:Math.PI/2);
+       var endPos=t.line+nDir2*14;
+       t.turn={t:0,dur:2.4,fx:x,fz:z,
+        cx:t.vertical?x:nBase,cz:t.vertical?nBase:z,
+        tx:nVert2?nBase:endPos,tz:nVert2?endPos:nBase,
+        fyaw:fyaw,tyaw:tyaw,vertical:nVert2,baseLine:nBase,pos:endPos,dir:nDir2};
+       t.curSpeed=Math.min(t.curSpeed,6.5);
+      }
+      break;
+     }
+    }
+   }
+   if(Math.abs(t.pos)>244){ /* safety only: U-turn in place, no teleport */
+    t.pos=Math.max(-244,Math.min(244,t.pos));t.dir*=-1;
+    var rc2=Math.round((t.baseLine-30)/60)*60+30;
+    t.baseLine=rc2+(t.baseLine>rc2?-4.5:4.5);t.line=t.baseLine;t.lastCross=999;
+    x=t.vertical?t.line:t.pos;z=t.vertical?t.pos:t.line;
+   }
+  }
   t.pushX=(t.pushX||0)*Math.max(0,1-dt*1.1);t.pushZ=(t.pushZ||0)*Math.max(0,1-dt*1.1);
   t.yawOff=(t.yawOff||0)*Math.max(0,1-dt*1.6);
   t.g.position.set(x+(t.pushX||0),0,z+(t.pushZ||0));
-  t.g.rotation.y=(t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2))+(t.yawOff||0);
+  t.g.rotation.y=(yawBase!=null?yawBase:(t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2)))+(t.yawOff||0);
  });
  // remotes lerp
  Object.keys(remotes).forEach(function(id){
@@ -9858,6 +9960,8 @@ function step(dt){
   traffic.forEach(function(t){attachRealModel(t.g)});
   Object.keys(remotes).forEach(function(id){attachRealModel(remotes[id].g)});}
  owStepFlyers(dt);owStepDamage(dt,now);
+ owClean.dist+=Math.abs(me.speed)*dt;owClean.time+=dt;
+ if(!step._cleanT||now-step._cleanT>0.5){step._cleanT=now;owHitHud();}
  if(speedEl)speedEl.textContent=Math.round(Math.abs(me.speed)*3.6)+' קמ״ש';
  drawMini();
 }
@@ -9951,7 +10055,7 @@ function open(){
  overlay.style.cssText='position:fixed;inset:0;z-index:80;background:#87c5e8;direction:rtl;font-family:Arial,sans-serif';
  overlay.innerHTML=
   '<div style="position:absolute;top:12px;right:12px;z-index:2;background:rgba(0,0,0,.62);color:#fff;padding:10px 14px;border-radius:14px;font-weight:900">עולם פתוח — עיר לכולם<div id="owOnline" style="font-size:13px;color:#7dd3fc;margin-top:3px">מתחבר...</div><div id="owSync" style="font-size:12px;color:#fbbf24;margin-top:2px">בודק נראות...</div><div style="font-size:12px;color:#d4d4d8;margin-top:3px">WASD / חצים · R איפוס · ESC לובי</div></div>'+
-  '<div id="owHits" style="position:absolute;top:12px;left:200px;z-index:2;background:rgba(0,0,0,.62);color:#fde68a;padding:9px 14px;border-radius:14px;font-weight:900">פגיעות: 0 · נקודות: 0</div>'+
+  '<div id="owHits" style="position:absolute;top:12px;left:200px;z-index:2;background:rgba(0,0,0,.62);color:#fde68a;padding:9px 14px;border-radius:14px;font-weight:900">נהיגה נקייה: 0מ׳ · 0ש׳ · כמעט: 0</div>'+
   '<div id="owHitFx" style="position:absolute;top:22%;left:50%;transform:translateX(-50%) rotate(-4deg);z-index:3;color:#fde047;font-size:44px;font-weight:900;text-shadow:3px 3px 0 #b45309;opacity:0;pointer-events:none;transition:opacity .25s"></div>'+
   '<div id="owSpeed" style="position:absolute;bottom:16px;left:16px;z-index:2;background:rgba(0,0,0,.62);color:#e6ff00;padding:9px 14px;border-radius:14px;font-weight:900;font-size:20px">0 קמ״ש</div>'+
   '<canvas id="owMini" width="180" height="180" style="position:absolute;top:12px;left:12px;width:180px;height:180px;max-width:180px;max-height:180px;z-index:2;pointer-events:none;border-radius:14px;border:2px solid rgba(255,255,255,.5)"></canvas>'+
