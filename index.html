@@ -1015,7 +1015,7 @@
         try {
           firebase.initializeApp(FIREBASE_CONFIG);
           auth = firebase.auth();
-          try { db = firebase.firestore(); window.__apexDb=db; window.__apexAuth=auth; } catch (e) { db = null; }
+          try { db = firebase.firestore(); window.__apexDb=db; window.__apexAuth=auth; window.__apexFirebaseConfig=FIREBASE_CONFIG; } catch (e) { db = null; }
           auth.languageCode = 'he';
           auth.onAuthStateChanged(async user => {
             currentUser = user;
@@ -7379,6 +7379,105 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
      throw e;
    }
  }
+ /* ===== Direct Firestore REST fallback =====
+    SDK writes can hang (incognito / duplicate tabs / stuck channel) while
+    plain HTTPS still works, so friend-link writes race SDK vs REST and
+    the first success wins. Nothing is removed; SDK path stays. */
+ function restValue(v){
+   if(v===null||v===undefined)return{nullValue:null};
+   if(Array.isArray(v))return{arrayValue:{values:v.map(restValue)}};
+   if(typeof v==='string')return{stringValue:v};
+   if(typeof v==='boolean')return{booleanValue:v};
+   if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};
+   var fields={};Object.keys(v).forEach(function(k){fields[k]=restValue(v[k])});
+   return{mapValue:{fields:fields}};
+ }
+ function restFields(payload){
+   var fields={};Object.keys(payload).forEach(function(k){fields[k]=restValue(payload[k])});
+   return fields;
+ }
+ function fromRestValue(v){
+   if(!v||typeof v!=='object')return null;
+   if('stringValue' in v)return v.stringValue;
+   if('integerValue' in v)return Number(v.integerValue);
+   if('doubleValue' in v)return v.doubleValue;
+   if('booleanValue' in v)return v.booleanValue;
+   if('nullValue' in v)return null;
+   if('arrayValue' in v)return ((v.arrayValue&&v.arrayValue.values)||[]).map(fromRestValue);
+   if('mapValue' in v){var o={},f=(v.mapValue&&v.mapValue.fields)||{};
+     Object.keys(f).forEach(function(k){o[k]=fromRestValue(f[k])});return o}
+   return null;
+ }
+ window.__apexRestFields=restFields; /* exposed for QA simulation */
+ function restBase(){
+   var cfg=window.__apexFirebaseConfig||{};
+   return 'https://firestore.googleapis.com/v1/projects/'+(cfg.projectId||'apex-cutter')+'/databases/(default)/documents';
+ }
+ async function restToken(){
+   var auth=window.__apexAuth;
+   if(!auth||!auth.currentUser)throw new Error('no-auth-user');
+   return await withTimeout(auth.currentUser.getIdToken(),8000,'אסימון');
+ }
+ async function restFetch(url,opts){
+   var cfg=window.__apexFirebaseConfig||{};
+   var token=await restToken();
+   var sep=url.indexOf('?')>=0?'&':'?';
+   var full=url+(cfg.apiKey?sep+'key='+encodeURIComponent(cfg.apiKey):'');
+   opts=opts||{};opts.headers=Object.assign({'Content-Type':'application/json','Authorization':'Bearer '+token},opts.headers||{});
+   var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+   if(ctrl){opts.signal=ctrl.signal;setTimeout(function(){try{ctrl.abort()}catch(e){}},10000)}
+   var res=await fetch(full,opts);
+   if(!res.ok){var txt='';try{txt=await res.text()}catch(e){}
+     var err=new Error('REST '+res.status+' '+String(txt).slice(0,160));err.code='rest-'+res.status;throw err}
+   try{return await res.json()}catch(e){return{}}
+ }
+ async function restPatchDoc(coll,docId,payload){
+   var mask=Object.keys(payload).map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
+   var url=restBase()+'/'+coll+'/'+encodeURIComponent(docId)+'?'+mask;
+   console.log('[friends] REST PATCH',coll,docId);
+   return await restFetch(url,{method:'PATCH',body:JSON.stringify({fields:restFields(payload)})});
+ }
+ async function restDeleteDoc(coll,docId){
+   console.log('[friends] REST DELETE',coll,docId);
+   return await restFetch(restBase()+'/'+coll+'/'+encodeURIComponent(docId),{method:'DELETE'});
+ }
+ /* Race SDK write vs REST write; first success wins, both failing rejects. */
+ function raceWrite(sdkFn,restFn,label){
+   return new Promise(function(resolve,reject){
+     var done=false,fails=0,lastErr=null;
+     function ok(via){if(!done){done=true;console.log('[friends] write ok via',via,label);resolve(via)}}
+     function bad(via,e){console.log('[friends] write failed via',via,label,e);
+       lastErr=e;if(++fails>=2&&!done){done=true;reject(lastErr)}}
+     try{Promise.resolve(sdkFn()).then(function(){ok('sdk')},function(e){bad('sdk',e)})}
+     catch(e){bad('sdk',e)}
+     try{Promise.resolve(restFn()).then(function(){ok('rest')},function(e){bad('rest',e)})}
+     catch(e){bad('rest',e)}
+   });
+ }
+ var lastRestPoll=0,restPollBusy=false;
+ async function pollLinksRest(){
+   if(!myKey||restPollBusy||document.hidden)return;
+   if(Date.now()-lastRestPoll<5000)return;
+   lastRestPoll=Date.now();restPollBusy=true;
+   try{
+     var body={structuredQuery:{from:[{collectionId:'rooms'}],
+       where:{fieldFilter:{field:{fieldPath:'users'},op:'ARRAY_CONTAINS',value:{stringValue:myKey}}}}};
+     var rows=await restFetch(restBase()+':runQuery',{method:'POST',body:JSON.stringify(body)});
+     if(!Array.isArray(rows))return;
+     var changed=false;
+     rows.forEach(function(r){
+       if(!r.document||!r.document.fields)return;
+       var v={};Object.keys(r.document.fields).forEach(function(k){v[k]=fromRestValue(r.document.fields[k])});
+       if(v.type!=='friendLink'||!v.users||v.users.length!==2)return;
+       v.id=String(r.document.name||'').split('/').pop();v._coll='rooms';
+       var prev=linksById['rooms/'+v.id];
+       if(!prev||prev.status!==v.status||prev.t!==v.t){linksById['rooms/'+v.id]=v;changed=true}
+     });
+     if(changed){links=Object.keys(linksById).map(function(k){return linksById[k]});
+       syncPresenceSubs();render();console.log('[friends] REST poll updated links',links.length)}
+   }catch(e){console.log('[friends] REST poll error',e)}
+   finally{restPollBusy=false}
+ }
  async function sendRequest(){
    if(!myKey){status('צריך חשבון כדי להוסיף חברים 🔐','#fbbf24');return}
    var raw=normName(addInput.value);
@@ -7415,12 +7514,17 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
        console.log('[friends] directory lookup error',dirErr);
        status('לא הצליח לבדוק את השם ('+(dirErr.code||dirErr.message||dirErr)+') — שולח בכל זאת...','#fbbf24');
      }
-     var ref=db().collection('rooms').doc('friend_'+pairId(myKey,toKey));
+     var docId='friend_'+pairId(myKey,toKey);
+     var ref=db().collection('rooms').doc(docId);
      var names={};names[myKey]=myName;names[toKey]=raw;
      var payload={type:'friendLink',users:[myKey,toKey],from:myKey,names:names,status:'pending',t:Date.now()};
      step='כתיבת בקשה';
      var wrote=false;
-     await stepRetry('כתיבת בקשה',function(){return ref.set(payload,{merge:true})});
+     status('שולח בקשה... (כתיבת בקשה)');
+     await withTimeout(raceWrite(
+       function(){return ref.set(payload,{merge:true})},
+       function(){return restPatchDoc('rooms',docId,payload)},
+       docId),15000,'כתיבת בקשה');
      wrote=true;
      if(wrote){
        addInput.value='';
@@ -7473,14 +7577,21 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    if(act==='declineJoinReq'){declineJoinReq();return}
    if(!myKey||!db()||!id)return;
    var link=links.filter(function(l){return l.id===id})[0];
-   var ref=db().collection(link&&link._coll?link._coll:(String(id).indexOf('friend_')===0?'rooms':'friendLinks')).doc(id);
+   var coll=link&&link._coll?link._coll:(String(id).indexOf('friend_')===0?'rooms':'friendLinks');
+   var ref=db().collection(coll).doc(id);
    if(act==='accept'){
      var names=(link&&link.names)||{};names[myKey]=myName;
-     ref.update({status:'accepted',names:names,t:Date.now()})
-       .then(function(){status('עכשיו אתם חברים 🎉','#4ade80')})
+     var upd={status:'accepted',names:names,t:Date.now()};
+     raceWrite(function(){return ref.update(upd)},
+               function(){return restPatchDoc(coll,id,upd)},id)
+       .then(function(){status('עכשיו אתם חברים 🎉','#4ade80');pollLinksRest()})
        .catch(function(e){status('לא הצליח לאשר: '+(e.code||e.message||e),'#f87171')});
    }else if(act==='decline'||act==='cancel'||act==='remove'){
-     ref.delete().catch(function(e){status('שגיאה: '+(e.code||e.message||e),'#f87171')});
+     raceWrite(function(){return ref.delete()},
+               function(){return restDeleteDoc(coll,id)},id)
+       .then(function(){delete linksById[coll+'/'+id];
+         links=Object.keys(linksById).map(function(k){return linksById[k]});render()})
+       .catch(function(e){status('שגיאה: '+(e.code||e.message||e),'#f87171')});
    }else if(act==='inviteParty'){
      inviteFriend(key,link?otherName(link):key);
    }else if(act==='requestJoin'){
@@ -7507,7 +7618,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  addInput.addEventListener('keydown',function(e){if(e.key==='Enter')sendRequest();e.stopPropagation()});
  window.addEventListener('apex:login',function(){subKey=null;subscribe()});
  window.addEventListener('beforeunload',function(){clearPresence(myKey)});
- setInterval(function(){subscribe();publishDirectory();publishPresence();render()},1000);
+ setInterval(function(){subscribe();publishDirectory();publishPresence();render();pollLinksRest()},1000);
  subscribe();publishPresence();render();
 })();
 </script>
