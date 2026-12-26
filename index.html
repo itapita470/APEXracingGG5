@@ -372,6 +372,24 @@
     @media (max-width: 820px) {
       #lobbyPanel { grid-template-columns: minmax(0,1fr) 220px !important; }
     }
+    /* תוכן ממלא את כל רוחב הפאנל — בלי רצועות אפורות ריקות בצדדים/למעלה */
+    #lobbyPanel { width: min(98vw, 1215px) !important; max-width: 1215px !important; grid-template-columns: 615px 260px 300px !important; column-gap: 10px !important; padding: 8px 10px !important; justify-content: stretch !important; align-items: stretch !important; }
+    #mapPicker { grid-template-columns: repeat(4, 150px) !important; gap: 5px !important; width: 615px !important; }
+    #lobbyPanel .map-btn { width: 150px !important; }
+    #gameModePicker, #lobbyPanel .gamemode-btn { width: 260px !important; }
+    #lobbySide { width: 300px !important; }
+    #lobbyCouponRow { width: 100% !important; }
+    #lobbyCouponRow input { flex: 1 1 auto !important; min-width: 0 !important; }
+    #lobbyBottomGrid { width: min(98vw, 1215px) !important; max-width: 1215px !important; }
+    @media (max-width: 1240px) {
+      #lobbyPanel { grid-template-columns: minmax(0,615fr) minmax(0,260fr) minmax(0,300fr) !important; }
+      #mapPicker { grid-template-columns: repeat(4, minmax(0,1fr)) !important; width: auto !important; }
+      #lobbyPanel .map-btn, #gameModePicker, #lobbyPanel .gamemode-btn, #lobbySide { width: 100% !important; }
+    }
+    @media (max-width: 820px) {
+      #lobbyPanel { grid-template-columns: minmax(0,1fr) minmax(0,220px) !important; }
+      #lobbySide { grid-column: 1 / -1 !important; }
+    }
   </style>
 </head>
 <body class="relative">
