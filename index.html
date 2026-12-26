@@ -8570,7 +8570,9 @@ function attachRealModel(g){
   var wrap=new THREE.Group();clone.position.set(-ctr.x,-bb.min.y,-ctr.z);
   var inner=new THREE.Group();inner.add(clone);inner.rotation.y=def.rotY||0;inner.scale.setScalar(sc);wrap.add(inner);wrap.scale.setScalar(OW_CAR_SCALE);
   if(g.userData.visual)g.remove(g.userData.visual);
-  g.add(wrap);g.userData.visual=wrap;g.userData.glbDone=true;return true;
+  g.add(wrap);g.userData.visual=wrap;g.userData.glbDone=true;
+  if(g.userData.burnt)owSetBurnt(g,true); /* GLB swapped in mid-wreck stays burnt */
+  return true;
  }catch(e){return false}
 }
 function makeCar(color,name,carId,kind,seed){
@@ -9156,7 +9158,7 @@ function buildCity(){
   scene.add(g);ramps.push({x:r[0],z:r[1],heading:r[2],len:16,h:3.4,w:7});
  });
  // people on sidewalks
- var pCount=quality()==='low'?24:quality()==='medium'?48:72;
+ var pCount=quality()==='low'?32:quality()==='medium'?64:96; /* density up, quality-aware */
  for(var i=0;i<pCount;i++){
   var p=makePerson(i),vertical=i%2===0,line=coords[i%coords.length]+(i%4<2?-10.5:10.5);
   p.vertical=vertical;p.line=line;p.targetLine=line;p.pos=-228+((i*37)%456);p.dir=i%3?1:-1;p.speed=1.1+(i%5)*0.18;
@@ -9164,13 +9166,13 @@ function buildCity(){
   scene.add(p.g);people.push(p);
  }
  // light traffic loops
- var tCount=quality()==='low'?6:quality()==='medium'?12:18;
+ var tCount=quality()==='low'?8:quality()==='medium'?16:24; /* density up, quality-aware */
  for(var j=0;j<tCount;j++){
   var tc=makeCar(['#3b82f6','#e5e7eb','#22c55e','#f59e0b','#a855f7','#ef4444','#14b8a6'][j%7],null,null,'traffic',j);
   scene.add(tc);
   var driver=makePerson(30+j);driver.g.visible=false;scene.add(driver.g);driver.bubble=makeBubble(driver.g,2.45);
   var tDir=j%4<2?1:-1,tRoad=coords[(j*3+1)%coords.length],tLine=tRoad+(tDir>0?4.5:-4.5);
-  traffic.push({g:tc,vertical:j%2===0,line:tLine,baseLine:tLine,pos:-200+((j*67)%400),dir:tDir,speed:8+(j%6),baseSpeed:8+(j%6),curSpeed:8+(j%6),state:'drive',health:100,waitT:0,honkT:0,exitT:0,getsOut:j%2===0,driver:driver,bubble:makeBubble(tc,3.1),laneOff:0,turn:null,lastCross:999});
+  traffic.push({g:tc,vertical:j%2===0,line:tLine,baseLine:tLine,pos:-228+((j*41)%456),dir:tDir,speed:8+(j%6),baseSpeed:8+(j%6),curSpeed:8+(j%6),state:'drive',health:100,waitT:0,honkT:0,exitT:0,getsOut:j%2===0,driver:driver,bubble:makeBubble(tc,3.1),laneOff:0,turn:null,lastCross:999});
  }
  myCar=makeCar(myColor(),null,myCarId(),'player',1);scene.add(myCar);
 }
@@ -9245,28 +9247,170 @@ function owApplyDamageVisual(g,health){
  if(g.userData.visual&&health<55)g.userData.visual.rotation.z=(55-health)*0.0011;
  else if(g.userData.visual)g.userData.visual.rotation.z=0;
 }
+
+/* ---- explosion at 0 health: fireball, smoke, shockwave, burnt-black
+   wreck, then respawn repaired (player) / repaired in place (traffic) ---- */
+var explosionPool=[];
+var owBurntMat=null;
+function owSetBurnt(g,burnt){
+ if(!g)return;
+ g.userData.burnt=!!burnt;
+ if(!owBurntMat)owBurntMat=new THREE.MeshStandardMaterial({color:0x0b0b0d,roughness:0.96,metalness:0.08});
+ var vis=g.userData.visual;if(!vis)return;
+ vis.traverse(function(o){
+  if(!o.isMesh)return;
+  if(burnt){
+   if(o.userData._owOrigMat===undefined)o.userData._owOrigMat=o.material;
+   o.material=owBurntMat;
+  }else if(o.userData._owOrigMat!==undefined){
+   o.material=o.userData._owOrigMat;delete o.userData._owOrigMat;
+  }
+ });
+}
+function owExplosionSound(){
+ try{
+  owAudio=owAudio||new (window.AudioContext||window.webkitAudioContext)();
+  if(owAudio.state==='suspended')owAudio.resume();
+  var t0=owAudio.currentTime,dur=0.9;
+  var buf=owAudio.createBuffer(1,owAudio.sampleRate*dur,owAudio.sampleRate);
+  var ch=buf.getChannelData(0);
+  for(var i=0;i<ch.length;i++){var f=i/ch.length;ch[i]=(Math.random()*2-1)*Math.pow(1-f,1.6);}
+  var src=owAudio.createBufferSource();src.buffer=buf;
+  var filt=owAudio.createBiquadFilter();filt.type='lowpass';
+  filt.frequency.setValueAtTime(900,t0);
+  filt.frequency.exponentialRampToValueAtTime(60,t0+dur);
+  var g=owAudio.createGain();
+  g.gain.setValueAtTime(0.55,t0);
+  g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+  src.connect(filt);filt.connect(g);g.connect(owAudio.destination);src.start(t0);
+  var o=owAudio.createOscillator(),og=owAudio.createGain();
+  o.type='sine';o.frequency.setValueAtTime(120,t0);
+  o.frequency.exponentialRampToValueAtTime(32,t0+0.7);
+  og.gain.setValueAtTime(0.5,t0);
+  og.gain.exponentialRampToValueAtTime(0.001,t0+0.75);
+  o.connect(og);og.connect(owAudio.destination);o.start(t0);o.stop(t0+0.8);
+ }catch(e){}
+}
+function owExplodeAt(x,y,z){
+ if(!scene)return;
+ var g=new THREE.Group();g.position.set(x,y||0,z);scene.add(g);
+ var fire=new THREE.Mesh(new THREE.SphereGeometry(2.6,20,16),
+  new THREE.MeshBasicMaterial({color:0xf97316,transparent:true,opacity:0.92}));
+ fire.position.y=1.5;g.add(fire);
+ var core=new THREE.Mesh(new THREE.SphereGeometry(1.55,18,14),
+  new THREE.MeshBasicMaterial({color:0xfde047,transparent:true,opacity:0.98}));
+ core.position.y=1.6;g.add(core);
+ var ring=new THREE.Mesh(new THREE.RingGeometry(2.2,3.1,40),
+  new THREE.MeshBasicMaterial({color:0xffedd5,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false}));
+ ring.rotation.x=-Math.PI/2;ring.position.y=0.22;g.add(ring);
+ var light=new THREE.PointLight(0xff8c1a,3.2,42);light.position.y=3;g.add(light);
+ var debris=[];
+ for(var i=0;i<16;i++){
+  var m=new THREE.Mesh(sbox(0.22+Math.random()*0.4,0.14+Math.random()*0.3,0.22+Math.random()*0.4),
+   smat(i%3?0x1f242b:0xf97316,0.8,0.3,i%3?0:0xea580c));
+  m.position.set((Math.random()-0.5)*2,1.2,(Math.random()-0.5)*2);g.add(m);
+  var a=Math.random()*Math.PI*2,sp=5+Math.random()*10;
+  debris.push({m:m,vx:Math.cos(a)*sp,vy:7+Math.random()*9,vz:Math.sin(a)*sp,
+   rx:(Math.random()-0.5)*12,rz:(Math.random()-0.5)*12});
+ }
+ explosionPool.push({g:g,fire:fire,core:core,ring:ring,light:light,debris:debris,t:0,life:1.5});
+ for(var j=0;j<14;j++)
+  owSpawnSmoke(x+(Math.random()-0.5)*3.4,1.4+Math.random()*2.2,z+(Math.random()-0.5)*3.4,j%2===0,true);
+ owSparks(x,1.3,z,42);
+ owExplosionSound();
+}
+function owStepExplosions(dt){
+ for(var i=explosionPool.length-1;i>=0;i--){
+  var e=explosionPool[i];e.t+=dt;var f=e.t/e.life;
+  var fs=0.35+Math.min(1,e.t*3.2)*1.65;
+  e.fire.scale.set(fs,fs*(0.92+Math.sin(e.t*31)*0.1),fs);
+  e.fire.material.opacity=Math.max(0,0.92*(1-f*f));
+  e.core.scale.setScalar(0.3+Math.min(1,e.t*4)*1.25);
+  e.core.material.opacity=Math.max(0,0.98*(1-f*1.25));
+  var rs=1+e.t*13;e.ring.scale.set(rs,rs,1);
+  e.ring.material.opacity=Math.max(0,0.85*(1-e.t/0.85));
+  e.light.intensity=Math.max(0,3.2*(1-f));
+  e.debris.forEach(function(d){
+   d.vy-=26*dt;
+   d.m.position.x+=d.vx*dt;d.m.position.y+=d.vy*dt;d.m.position.z+=d.vz*dt;
+   d.m.rotation.x+=d.rx*dt;d.m.rotation.z+=d.rz*dt;
+   if(d.m.position.y<0.16&&d.vy<0){d.m.position.y=0.16;d.vy*=-0.32;d.vx*=0.65;d.vz*=0.65;}
+  });
+  if(e.t>=e.life){
+   scene.remove(e.g);
+   e.g.traverse(function(o){
+    if(o.isMesh&&o.material&&o.material.transparent){
+     if(o.geometry)o.geometry.dispose();o.material.dispose();}
+   });
+   explosionPool.splice(i,1);
+  }
+ }
+}
+function owExplodePlayer(){
+ if(me.exploded)return;
+ me.exploded=true;me.explodeT=4;me.health=0;me.speed*=0.12;
+ owExplodeAt(me.x,me.y,me.z);
+ if(myCar){owApplyDamageVisual(myCar,0);owSetBurnt(myCar,true);}
+ owHealthHud();
+ var f=window.__owHitFxEl;
+ if(f){f.textContent='הרכב התפוצץ!';f.style.color='#f87171';
+  f.style.textShadow='3px 3px 0 #7f1d1d';f.style.opacity='1';
+  clearTimeout(owHitFxT);owHitFxT=setTimeout(function(){f.style.opacity='0'},2200);}
+}
+function owExplodeTraffic(t){
+ if(!t||t.exploded)return;
+ t.exploded=true;t.explodeT=6;t.health=0;t.state='exploded';t.curSpeed=0;
+ if(t.turn){ /* finish the turn in data so the wreck sits in a real lane */
+  t.vertical=t.turn.vertical;t.baseLine=t.turn.baseLine;t.line=t.turn.baseLine;
+  t.pos=t.turn.pos;t.dir=t.turn.dir;t.laneOff=0;t.turn=null;t.lastCross=999;
+ }
+ t.explodeX=t.vertical?t.line:t.pos;t.explodeZ=t.vertical?t.pos:t.line;
+ t.pushX=0;t.pushZ=0;t.yawOff=0;
+ t.g.position.set(t.explodeX,0,t.explodeZ);
+ owExplodeAt(t.explodeX,0,t.explodeZ);
+ owApplyDamageVisual(t.g,0);owSetBurnt(t.g,true);
+ if(t.driver&&!t.driver.hit){
+  if(!t.driver.g.visible)
+   t.driver.g.position.set(t.vertical?t.explodeX+2.6:t.explodeX,0,t.vertical?t.explodeZ:t.explodeZ+2.6);
+  t.driver.g.visible=true;
+  if(t.driver.bubble)t.driver.bubble.say('האוטו התפוצץ!',2.6);
+ }
+ if(t.bubble)t.bubble.say('בום!',1.6);
+}
+function owRespawnTraffic(t){
+ t.exploded=false;t.explodeT=0;t.health=100;t.state='drive';t.waitT=0;
+ t.curSpeed=5;t.damage=0;
+ owSetBurnt(t.g,false);owApplyDamageVisual(t.g,100);
+ if(t.driver){t.driver.g.visible=false;t.driver.g.position.y=0;}
+ for(var j=0;j<6;j++)owSpawnSmoke(t.explodeX,1.1,t.explodeZ,false,true);
+ if(t.bubble)t.bubble.say('תוקן, נוסעים!',1.8);
+}
 function owHealthHud(){
  var el=document.getElementById('owHealthFill'),txt=document.getElementById('owHealthTxt');
  if(!el)return;
  var h=Math.max(0,Math.round(me.health==null?100:me.health));
  el.style.width=h+'%';
  el.style.background=h>55?'#22c55e':h>30?'#f59e0b':'#ef4444';
- if(txt)txt.textContent='בריאות רכב '+h+'%'+(h<30?' — אש! תקן במוסך':h<55?' — נזק כבד':'');
+ if(txt)txt.textContent=me.exploded?('הרכב התפוצץ! רכב מתוקן בעוד '+Math.max(0,Math.ceil(me.explodeT||0))+'ש׳ — או לחץ מוסך'):('בריאות רכב '+h+'%'+(h<30?' — אש! תקן במוסך':h<55?' — נזק כבד':''));
 }
 function owDamage(amount){
+ if(me.exploded)return;
  if(me._dmgCd&&performance.now()-me._dmgCd<280)return;
  me._dmgCd=performance.now();
  me.health=Math.max(0,(me.health==null?100:me.health)-amount);
  if(myCar)owApplyDamageVisual(myCar,me.health);
  owHealthHud();
- if(me.health<=0){me.speed*=0.35;}
+ if(me.health<=0)owExplodePlayer();
 }
 function owRepair(){
- me.health=100;
- if(myCar)owApplyDamageVisual(myCar,100);
+ var wasExploded=!!me.exploded;
+ me.exploded=false;me.explodeT=0;me.health=100;
+ if(wasExploded){me.x=0;me.z=30;me.y=0;me.vy=0;me.heading=Math.PI;me.speed=0;me.grounded=true;
+  if(myCar)myCar.position.set(me.x,me.y,me.z);}
+ if(myCar){owSetBurnt(myCar,false);owApplyDamageVisual(myCar,100);}
  owHealthHud();
  var f=window.__owHitFxEl;
- if(f){f.textContent='תוקן במוסך ✓';f.style.opacity=1;
+ if(f){f.textContent=wasExploded?'רכב מתוקן מהמוסך ✓':'תוקן במוסך ✓';f.style.opacity=1;
   setTimeout(function(){f.style.opacity=0},1400);}
 }
 function owSpawnSmoke(x,y,z,dark,big){
@@ -9281,6 +9425,25 @@ function owSpawnSmoke(x,y,z,dark,big){
  smokePool.push({sp:sp,t:0,life:1.5+Math.random(),vx:(Math.random()-0.5)*0.8,vz:(Math.random()-0.5)*0.8,big:!!big});
 }
 function owStepDamage(dt,now){
+ owStepExplosions(dt);
+ if(me.exploded){
+  me.explodeT-=dt;
+  var dmgE=myCar?owEnsureDamageVisual(myCar):null;
+  if(dmgE){dmgE.smokeT-=dt;
+   if(dmgE.smokeT<=0){dmgE.smokeT=0.09;owSpawnSmoke(me.x,me.y+1.5,me.z,true,true);}}
+  owHealthHud();
+  if(me.explodeT<=0){owRepair();
+   var fE=window.__owHitFxEl;
+   if(fE){fE.textContent='רכב חדש ומתוקן ✓';fE.style.opacity=1;
+    setTimeout(function(){fE.style.opacity=0},1600);}}
+ }
+ traffic.forEach(function(t){
+  if(!t.exploded)return;
+  t.explodeT-=dt;
+  var tdE=owEnsureDamageVisual(t.g);tdE.smokeT-=dt;
+  if(tdE.smokeT<=0){tdE.smokeT=0.11;owSpawnSmoke(t.explodeX,1.5,t.explodeZ,true,true);}
+  if(t.explodeT<=0)owRespawnTraffic(t);
+ });
  /* player smoke/fire + handling pull */
  var h=me.health==null?100:me.health;
  if(myCar){
@@ -9386,7 +9549,9 @@ function owLaunchSolid(o){
   vy:5+Math.min(8,sp*0.28),rx:(Math.random()-0.5)*7,rz:(Math.random()-0.5)*7,
   ry:(Math.random()-0.5)*4,t:0,settled:false});
  owSparks(o.x,1.1,o.z,o.kind==='tree'?22:14);owCrashSound(sp>12);
- owDamage(Math.max(2,(sp-3)*(o.kind==='tree'?1.15:0.7)));
+ /* lamp posts / small street objects barely scratch the car (1-2 max);
+    a tree is a medium hit. Cars and buildings below hurt much more. */
+ owDamage(o.kind==='tree'?Math.min(7,1+sp*0.16):Math.min(2,0.5+sp*0.04));
  me.speed*=o.kind==='tree'?0.62:0.78;
 }
 function owCollideSolids(px,pz){
@@ -9443,7 +9608,7 @@ function owCollideCars(){
   me.speed*=impact>14?0.48:0.62;
   me.heading+=(Math.random()-0.5)*0.05;
   owSparks(me.x+nx*1.6,0.9,me.z+nz*1.6,impact>14?24:14);
-  owCrashSound(impact>12);owDamage(Math.max(2,(impact-3)*1.05));
+  owCrashSound(impact>12);owDamage(Math.max(3,(impact-2)*1.3)); /* car vs car: heavy */
   if(onHit)onHit(nx,nz,pen,impact);
  }
  traffic.forEach(function(t){
@@ -9454,8 +9619,10 @@ function owCollideCars(){
    t.pushX=(t.pushX||0)-nx*pen*0.9;t.pushZ=(t.pushZ||0)-nz*pen*0.9;
    t.yawOff=(t.yawOff||0)+(Math.random()-0.5)*0.35;
    t.curSpeed=Math.min(t.curSpeed,2);t.damage=(t.damage||0)+1;
-   t.health=Math.max(0,(t.health==null?100:t.health)-Math.max(3,(impact-2)*1.25));
+   if(t.exploded)return; /* burnt wreck: solid, but no re-explosion/honk */
+   t.health=Math.max(0,(t.health==null?100:t.health)-Math.max(4,(impact-2)*1.45));
    owApplyDamageVisual(t.g,t.health);
+   if(t.health<=0){owExplodeTraffic(t);return;}
    if(t.health<22&&t.state==='drive'){t.state='wait';t.waitT=0;t.honkT=0.3;t.getsOut=true;}
    if(t.hitCd<=0){t.hitCd=1.6;honkSound(8);t.bubble.say('היי! פגעת בי!',2);}
    if(impact>16&&t.state==='drive'){t.state='wait';t.waitT=0;t.honkT=0.4;}
@@ -9500,12 +9667,12 @@ function collideBuildings(){
    /* push out along the shallow axis so the car slides along the wall */
    if(penX<penZ)me.x=b.x+(dx>=0?b.hw:-b.hw);
    else me.z=b.z+(dz>=0?b.hd:-b.hd);
-   if(Math.abs(me.speed)>6){owSparks(me.x,1,me.z,12);owCrashSound(Math.abs(me.speed)>14);owDamage(Math.max(2,(Math.abs(me.speed)-4)*0.85));}
+   if(Math.abs(me.speed)>6){owSparks(me.x,1,me.z,12);owCrashSound(Math.abs(me.speed)>14);owDamage(Math.max(3,(Math.abs(me.speed)-3)*1.2)); /* building: heavy */}
    me.speed*=0.72;
   }
  });
 }
-function resetCar(){me.x=0;me.z=30;me.y=0;me.vy=0;me.heading=Math.PI;me.speed=0;me.health=100;if(myCar)owApplyDamageVisual(myCar,100);owHealthHud();}
+function resetCar(){me.x=0;me.z=30;me.y=0;me.vy=0;me.heading=Math.PI;me.speed=0;me.health=100;me.exploded=false;me.explodeT=0;if(myCar){owSetBurnt(myCar,false);owApplyDamageVisual(myCar,100);}owHealthHud();}
 
 /* NPC reactions: speech/horn bubbles + horn sound */
 function makeBubble(parent,y){
@@ -9684,6 +9851,7 @@ function step(dt){
  var left=keys.KeyA||keys.ArrowLeft||touch.left,right=keys.KeyD||keys.ArrowRight||touch.right;
  var healthF=(me.health==null?100:me.health)/100;
  var perf=0.38+0.62*healthF; /* damaged engine: less accel, lower top speed */
+ if(me.exploded){up=down=left=right=false;me.speed-=me.speed*2.4*dt;if(Math.abs(me.speed)<0.05)me.speed=0;}
  if(up)me.speed+=26*perf*dt; if(down)me.speed-=(me.speed>1?38:16)*dt;
  me.speed-=me.speed*0.55*dt; me.speed=Math.max(-14*perf,Math.min(46*(0.45+0.55*healthF),me.speed));
  var steer=(left?1:0)-(right?1:0);
@@ -9815,13 +9983,13 @@ function step(dt){
   if(t.driver.hit){
    t.curSpeed=0;t.bubble.step(dt);
    var dWas=owStepHit(t.driver,dt,now);
-   if(!dWas)t.state='return'; /* get back in the car */
-   var cx0=t.vertical?t.line:t.pos,cz0=t.vertical?t.pos:t.line;
+   if(!dWas)t.state=t.exploded?'exploded':'return'; /* get back in the car */
+   var cx0=t.exploded?t.explodeX:(t.vertical?t.line:t.pos),cz0=t.exploded?t.explodeZ:(t.vertical?t.pos:t.line);
    t.g.position.set(cx0,0,cz0);
    t.g.rotation.y=t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2);
    return;
   }
-  if(t.driver.g.visible&&(t.state==='out'||t.state==='return')){if(t.driver.bubble)t.driver.bubble.step(dt);
+  if(t.driver.g.visible&&(t.state==='out'||t.state==='return'||t.state==='exploded')){if(t.driver.bubble)t.driver.bubble.step(dt);
    t.driver.pushCd=Math.max(0,(t.driver.pushCd||0)-dt);
    if(owCheckHit(t.driver,t.driver.g.position.x,t.driver.g.position.z)){
     owStepHit(t.driver,0.001,now);return;}
@@ -9829,6 +9997,18 @@ function step(dt){
     t.driver.g.position.x+=(t.driver.pushX||0)*dt*3;
     t.driver.g.position.z+=(t.driver.pushZ||0)*dt*3;
     t.driver.pushX*=Math.max(0,1-dt*2);t.driver.pushZ*=Math.max(0,1-dt*2);}
+  }
+  if(t.exploded){
+   /* burnt wreck stays put; driver stands by it waving until repaired */
+   t.curSpeed=0;t.bubble.step(dt);
+   if(t.driver.g.visible&&!t.driver.hit){
+    var wv=Math.sin(now*6)*0.6;
+    t.driver.aL.rotation.z=2.5+wv;t.driver.aR.rotation.z=-2.5-wv;
+    t.driver.g.rotation.y=Math.atan2(-(me.x-t.driver.g.position.x),-(me.z-t.driver.g.position.z));
+   }
+   t.g.position.set(t.explodeX,0,t.explodeZ);
+   t.g.rotation.y=t.vertical?(t.dir>0?Math.PI:0):(t.dir>0?-Math.PI/2:Math.PI/2);
+   return;
   }
   var ahead=owBlockAhead(t.vertical,t.line,t.pos,t.dir,me.x,me.z);
   var blocked=ahead>0&&Math.abs(me.speed)<7;
@@ -9985,6 +10165,7 @@ function syncOut(){
   name:myName(),car:myCarId(),color:myColor(),
   x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),
   heading:+me.heading.toFixed(3),speed:+me.speed.toFixed(1),
+  health:Math.round(me.health==null?100:me.health),exploded:!!me.exploded,
   /* SERVER timestamp: client-clock skew between two PCs made the other
      side think a fresh entry was >10s old and delete it (one-way sync) */
   t:{'.sv':'timestamp'}
@@ -10027,10 +10208,20 @@ function syncIn(){
    if(!remotes[id]){
     var g=makeCar(d.color||'#38bdf8',String(d.name||'PLAYER').slice(0,24),d.car||'STREET_GT','remote',id.length);
     g.position.set(d.x||0,d.y||0,d.z||0);scene.add(g);
-    remotes[id]={g:g,target:new THREE.Vector3(d.x||0,d.y||0,d.z||0),heading:d.heading||0};
+    remotes[id]={g:g,target:new THREE.Vector3(d.x||0,d.y||0,d.z||0),heading:d.heading||0,exploded:!!d.exploded};
+    if(typeof d.health==='number')owApplyDamageVisual(g,d.health);
+    if(d.exploded)owSetBurnt(g,true);
    }else{
     remotes[id].target.set(d.x||0,d.y||0,d.z||0);remotes[id].heading=d.heading||0;
     if(d.car&&remotes[id].g.userData.carId!==d.car){remotes[id].g.userData.carId=d.car;remotes[id].g.userData.color=d.color||remotes[id].g.userData.color;remotes[id].g.userData.glbDone=false;attachRealModel(remotes[id].g);}
+    if(typeof d.health==='number')owApplyDamageVisual(remotes[id].g,d.health);
+    if(d.exploded&&!remotes[id].exploded){
+     remotes[id].exploded=true;
+     owExplodeAt(remotes[id].g.position.x,remotes[id].g.position.y,remotes[id].g.position.z);
+     owSetBurnt(remotes[id].g,true);
+    }else if(!d.exploded&&remotes[id].exploded){
+     remotes[id].exploded=false;owSetBurnt(remotes[id].g,false);
+    }
    }
   });
   Object.keys(remotes).forEach(function(id){
@@ -10081,7 +10272,7 @@ function open(){
  renderer.setSize(innerWidth,innerHeight);
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality()==='low'?0.7:quality()==='high'?2:1.25));
  renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:0';overlay.insertBefore(renderer.domElement,overlay.firstChild);
- people=[];traffic=[];buildings=[];ramps=[];solids=[];flyers=[];sparkPool=[];smokePool=[];remotes={};resetCar();
+ people=[];traffic=[];buildings=[];ramps=[];solids=[];flyers=[];sparkPool=[];smokePool=[];explosionPool=[];remotes={};resetCar();
  myId=newWorldId();syncState={writing:false,lastOk:0,lastErr:'',fails:0,staleSeen:{}};
  buildCity();
  camera.position.set(me.x+Math.sin(me.heading)*14,7,me.z+Math.cos(me.heading)*14); /* behind the car, not in front of it */
@@ -10114,7 +10305,7 @@ addEventListener('resize',function(){
 addEventListener('beforeunload',function(){
  if(running&&window.__apexRtdbReq)window.__apexRtdbReq('DELETE','world/players/'+myId).catch(function(){});
 });
-window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState},owBlockAhead:owBlockAhead,traffic:function(){return traffic},people:function(){return people},solids:function(){return solids},flyers:function(){return flyers},owSegDist:owSegDist,owCollideSolids:owCollideSolids,owCollideCars:owCollideCars,carScale:OW_CAR_SCALE,me:function(){return me},owDamage:owDamage,owRepair:owRepair,owApplyDamageVisual:owApplyDamageVisual}};
+window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState},owBlockAhead:owBlockAhead,traffic:function(){return traffic},people:function(){return people},solids:function(){return solids},flyers:function(){return flyers},owSegDist:owSegDist,owCollideSolids:owCollideSolids,owCollideCars:owCollideCars,carScale:OW_CAR_SCALE,me:function(){return me},owDamage:owDamage,owRepair:owRepair,owApplyDamageVisual:owApplyDamageVisual,owExplodePlayer:owExplodePlayer,owExplodeTraffic:owExplodeTraffic,owStepDamage:owStepDamage,explosionPool:function(){return explosionPool}}};
 })();
 </script>
 </body>
