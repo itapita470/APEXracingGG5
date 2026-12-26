@@ -7113,15 +7113,25 @@
    }
    return v;
  }
- var anonTried=false,lastToken=null;
- async function token(){
+ var anonTriedAt=0,lastToken=null,anonInFlight=null;
+ async function token(force){
    var auth=window.__apexAuth;
-   if(auth&&!auth.currentUser&&!anonTried){anonTried=true;try{await auth.signInAnonymously()}catch(e){}}
+   if(auth&&!auth.currentUser){
+     /* retry anonymous sign-in (old code tried only ONCE ever: a guest whose
+        first attempt raced auth init could never write again -> one-way sync) */
+     if(!anonInFlight&&Date.now()-anonTriedAt>3000){
+       anonTriedAt=Date.now();
+       anonInFlight=auth.signInAnonymously().catch(function(e){console.log('[rtdb] anon',e&&e.code)}).then(function(){anonInFlight=null});
+     }
+     if(anonInFlight)await anonInFlight;
+     /* auth state may land a tick after sign-in resolves */
+     for(var i=0;i<20&&auth&&!auth.currentUser;i++)await new Promise(function(r){setTimeout(r,150)});
+   }
    if(!auth||!auth.currentUser){var e=new Error('no-auth-user');e.code='rtdb-no-auth';throw e}
-   lastToken=await auth.currentUser.getIdToken();return lastToken;
+   lastToken=await auth.currentUser.getIdToken(!!force);return lastToken;
  }
- async function req(method,path,body){
-   var t=await token();
+ async function req(method,path,body,_retried){
+   var t=await token(_retried);
    var url=BASE+'/'+path+'.json?auth='+encodeURIComponent(t);
    var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
    var opts={method:method,headers:{'Content-Type':'application/json'}};
@@ -7129,6 +7139,7 @@
    if(ctrl){opts.signal=ctrl.signal;setTimeout(function(){try{ctrl.abort()}catch(e){}},9000)}
    var res=await fetch(url,opts);
    if(!res.ok){var txt='';try{txt=await res.text()}catch(e){}
+     if((res.status===401||res.status===403)&&!_retried)return req(method,path,body,true);
      var err=new Error('RTDB '+res.status+' '+String(txt).slice(0,140));err.code='rtdb-'+res.status;throw err}
    try{return await res.json()}catch(e){return null}
  }
@@ -8476,8 +8487,12 @@ var btn=document.getElementById('btnOpenWorld'); if(!btn)return;
 var overlay=null,renderer=null,scene=null,camera=null,raf=0,last=0,running=false;
 var keys={},touch={},people=[],traffic=[],buildings=[],ramps=[],remotes={},myCar=null;
 var me={x:0,z:30,y:0,vy:0,heading:Math.PI,speed:0,grounded:true};
-var myId='w'+Math.random().toString(36).slice(2,10);
-var syncIv=null,pollIv=null,hud=null,mini=null,onlineEl=null,speedEl=null;
+function newWorldId(){var a=new Uint8Array(12);try{crypto.getRandomValues(a)}catch(e){for(var i=0;i<12;i++)a[i]=Math.floor(Math.random()*256)}
+ var h='';for(var j=0;j<12;j++)h+=('0'+a[j].toString(16)).slice(-2);
+ return 'w'+Date.now().toString(36)+h}
+var myId=newWorldId();
+var syncIv=null,pollIv=null,hud=null,mini=null,onlineEl=null,speedEl=null,syncEl=null;
+var syncState={writing:false,lastOk:0,lastErr:'',fails:0,staleSeen:{}};
 function quality(){return (window.__apexQuality&&window.__apexQuality.level)||'medium'}
 function myName(){var u=window.APEX_PLAYER;if(u&&!u.guest&&u.username&&u.username!=='אורח')return String(u.username).slice(0,24);var h=0;for(var i=0;i<myId.length;i++)h=(h*31+myId.charCodeAt(i))>>>0;return 'PLAYER '+(1000+h%9000)}
 function myColor(){try{var p=window.__apexEquippedPaint();if(p&&p.color)return p.color}catch(e){}return '#ff4d00'}
@@ -8900,25 +8915,53 @@ function drawMini(){
   c.beginPath();c.arc((r.g.position.x+250)/500*S,(r.g.position.z+250)/500*S,4,0,7);c.fill();});
  c.fillStyle='#e6ff00';c.beginPath();c.arc((me.x+250)/500*S,(me.z+250)/500*S,5,0,7);c.fill();
 }
+function setSyncHud(txt,color){if(syncEl){syncEl.textContent=txt;syncEl.style.color=color||'#7dd3fc'}}
 function syncOut(){
- if(!running||!window.__apexRtdbReq)return;
- window.__apexRtdbReq('PUT','world/players/'+myId,{
+ if(!running||!window.__apexRtdbReq||syncState.writing)return;
+ syncState.writing=true;
+ var sentId=myId;
+ window.__apexRtdbReq('PUT','world/players/'+sentId,{
   name:myName(),car:myCarId(),color:myColor(),
   x:+me.x.toFixed(2),y:+me.y.toFixed(2),z:+me.z.toFixed(2),
-  heading:+me.heading.toFixed(3),speed:+me.speed.toFixed(1),t:Date.now()
- }).catch(function(e){if(onlineEl)onlineEl.textContent='אופליין ('+(e.code||'שגיאה')+')'});
+  heading:+me.heading.toFixed(3),speed:+me.speed.toFixed(1),
+  /* SERVER timestamp: client-clock skew between two PCs made the other
+     side think a fresh entry was >10s old and delete it (one-way sync) */
+  t:{'.sv':'timestamp'}
+ }).then(function(){
+   syncState.writing=false;syncState.lastOk=Date.now();syncState.fails=0;syncState.lastErr='';
+   setSyncHud('אתה נראה לכולם ✓','#4ade80');
+ }).catch(function(e){
+   syncState.writing=false;syncState.fails++;
+   syncState.lastErr=(e&&e.code)||'שגיאה';
+   /* persistent, not overwritten by the online counter */
+   setSyncHud('לא נראה לאחרים — מנסה שוב ('+syncState.lastErr+')','#f87171');
+   console.log('[world] syncOut fail',syncState.fails,e&&e.code,e&&e.message);
+ });
 }
 function syncIn(){
  if(!running||!window.__apexRtdbReq)return;
  window.__apexRtdbReq('GET','world/players').then(function(all){
-  all=all||{};var now=Date.now(),count=1;
+  all=all||{};
+  /* server clock estimate from my own server-stamped entry */
+  var mine=all[myId],serverNow=(mine&&typeof mine.t==='number')?mine.t:Date.now();
+  if(!mine&&syncState.lastOk&&Date.now()-syncState.lastOk>2000){
+   /* my entry vanished (deleted as "stale" / late close-delete): rewrite now */
+   syncState.lastOk=0;setSyncHud('מחדש נוכחות בעיר...','#fbbf24');syncOut();
+  }
+  var count=1;
   Object.keys(all).forEach(function(id){
    if(id===myId)return;var d=all[id];if(!d||typeof d!=='object')return;
-   if(now-(d.t||0)>10000){
+   var age=(typeof d.t==='number')?(serverNow-d.t):0;
+   if(age>30000){
+    /* delete only after seeing it stale on two polls 5s apart, never fresh */
+    if(!syncState.staleSeen[id]){syncState.staleSeen[id]=Date.now();return}
+    if(Date.now()-syncState.staleSeen[id]<5000)return;
+    delete syncState.staleSeen[id];
     if(remotes[id]){scene.remove(remotes[id].g);delete remotes[id];}
     window.__apexRtdbReq('DELETE','world/players/'+id).catch(function(){});
     return;
    }
+   delete syncState.staleSeen[id];
    count++;
    if(!remotes[id]){
     var g=makeCar(d.color||'#38bdf8',String(d.name||'PLAYER').slice(0,24),d.car||'STREET_GT','remote',id.length);
@@ -8932,7 +8975,10 @@ function syncIn(){
   Object.keys(remotes).forEach(function(id){
    if(!all[id]){scene.remove(remotes[id].g);delete remotes[id];}});
   if(onlineEl)onlineEl.textContent='מחוברים בעיר: '+count;
- }).catch(function(){});
+ }).catch(function(e){
+   console.log('[world] syncIn fail',e&&e.code);
+   if(onlineEl)onlineEl.textContent='שגיאת חיבור ('+((e&&e.code)||'שגיאה')+')';
+ });
 }
 function loop(ts){
  if(!running)return;
@@ -8947,7 +8993,7 @@ function open(){
  overlay.id='openWorldOverlay';
  overlay.style.cssText='position:fixed;inset:0;z-index:80;background:#87c5e8;direction:rtl;font-family:Arial,sans-serif';
  overlay.innerHTML=
-  '<div style="position:absolute;top:12px;right:12px;z-index:2;background:rgba(0,0,0,.62);color:#fff;padding:10px 14px;border-radius:14px;font-weight:900">עולם פתוח — עיר לכולם<div id="owOnline" style="font-size:13px;color:#7dd3fc;margin-top:3px">מתחבר...</div><div style="font-size:12px;color:#d4d4d8;margin-top:3px">WASD / חצים · R איפוס · ESC לובי</div></div>'+
+  '<div style="position:absolute;top:12px;right:12px;z-index:2;background:rgba(0,0,0,.62);color:#fff;padding:10px 14px;border-radius:14px;font-weight:900">עולם פתוח — עיר לכולם<div id="owOnline" style="font-size:13px;color:#7dd3fc;margin-top:3px">מתחבר...</div><div id="owSync" style="font-size:12px;color:#fbbf24;margin-top:2px">בודק נראות...</div><div style="font-size:12px;color:#d4d4d8;margin-top:3px">WASD / חצים · R איפוס · ESC לובי</div></div>'+
   '<div id="owSpeed" style="position:absolute;bottom:16px;left:16px;z-index:2;background:rgba(0,0,0,.62);color:#e6ff00;padding:9px 14px;border-radius:14px;font-weight:900;font-size:20px">0 קמ״ש</div>'+
   '<canvas id="owMini" width="180" height="180" style="position:absolute;top:12px;left:12px;width:180px;height:180px;max-width:180px;max-height:180px;z-index:2;pointer-events:none;border-radius:14px;border:2px solid rgba(255,255,255,.5)"></canvas>'+
   '<button id="owExit" style="position:absolute;bottom:16px;right:16px;z-index:3;background:#ef4444;color:#fff;border:0;padding:13px 20px;border-radius:14px;font-weight:900;font-size:16px;cursor:pointer">חזרה ללובי</button>'+
@@ -8956,7 +9002,7 @@ function open(){
   ['left:◀','gas:גז','brake:ברקס','right:▶'].map(function(s){var p=s.split(':');
    return '<button data-ow-touch="'+p[0]+'" style="background:rgba(0,0,0,.55);color:#fff;border:2px solid rgba(255,255,255,.45);padding:14px 18px;border-radius:16px;font-weight:900;touch-action:none">'+p[1]+'</button>'}).join('')+'</div>';
  document.body.appendChild(overlay);
- onlineEl=overlay.querySelector('#owOnline');speedEl=overlay.querySelector('#owSpeed');mini=overlay.querySelector('#owMini');
+ onlineEl=overlay.querySelector('#owOnline');speedEl=overlay.querySelector('#owSpeed');mini=overlay.querySelector('#owMini');syncEl=overlay.querySelector('#owSync');
  overlay.querySelector('#owExit').onclick=close;
  overlay.querySelector('#owReset').onclick=resetCar;
  overlay.querySelectorAll('[data-ow-touch]').forEach(function(b){
@@ -8970,6 +9016,7 @@ function open(){
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality()==='low'?0.7:quality()==='high'?2:1.25));
  renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:0';overlay.insertBefore(renderer.domElement,overlay.firstChild);
  people=[];traffic=[];buildings=[];ramps=[];remotes={};resetCar();
+ myId=newWorldId();syncState={writing:false,lastOk:0,lastErr:'',fails:0,staleSeen:{}};
  buildCity();
  camera.position.set(me.x,7,me.z+14);
  running=true;last=performance.now();
@@ -9001,7 +9048,7 @@ addEventListener('resize',function(){
 addEventListener('beforeunload',function(){
  if(running&&window.__apexRtdbReq)window.__apexRtdbReq('DELETE','world/players/'+myId).catch(function(){});
 });
-window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps}}};
+window.__apexOpenWorld={open:open,close:close,_test:{rampGround:rampGround,ramps:function(){return ramps},syncOut:syncOut,syncIn:syncIn,newWorldId:newWorldId,myId:function(){return myId},syncState:function(){return syncState}}};
 })();
 </script>
 </body>
