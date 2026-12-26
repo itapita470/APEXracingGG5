@@ -3337,6 +3337,16 @@
             const c = GARAGE_CARS.find(x => x.id === saveData.equippedCar) || getActiveCar();
             return { id: c.id, name: c.name };
           };
+          /* equipped paint for Party: friend sees my real color/spray/skin */
+          window.__apexEquippedPaint = function() {
+            const c = GARAGE_CARS.find(x => x.id === saveData.equippedCar) || getActiveCar();
+            let hood = c.hood;
+            if (saveData.equippedSkin && saveData.equippedSkin !== 'CAR_DEFAULT') {
+              const t = BATTLE_PASS_TIERS.find(x => x.type === 'SKIN' && x.skinId === saveData.equippedSkin);
+              if (t) hood = t.hood;
+            }
+            return { color: saveData.carColor || null, paintOverride: !!saveData.paintOverride, shopEquipped: saveData.shopEquipped || null, skinHood: hood || null };
+          };
           window.__apexRefreshCarModel = function() {
             const want = window.__apexModelForCar();
             if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
@@ -6478,7 +6488,8 @@ function carId(){try{return window.__apexEquippedCar().id}catch(e){try{return wi
 function myUsername(){try{var u=window.APEX_PLAYER;if(u&&!u.guest&&u.username&&u.username!=='אורח')return String(u.username).slice(0,24)}catch(e){}return null}
 function playerLabel(username,id){if(username)return username;var h=0,str=String(id||'guest');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return 'PLAYER '+(1000+(h%9000))}
 window.__apexMyReady=false;
-function myEntry(ready){if(ready===undefined)ready=window.__apexMyReady;var st=window.__apexGetState?window.__apexGetState():null;return{car:carName(),carId:carId(),username:myUsername(),voiceOn:!!window.__apexVoiceOn,ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
+function myPaint(){try{return window.__apexEquippedPaint()}catch(e){return{color:null,paintOverride:false,shopEquipped:null,skinHood:null}}}
+function myEntry(ready){if(ready===undefined)ready=window.__apexMyReady;var st=window.__apexGetState?window.__apexGetState():null;var pt=myPaint();return{car:carName(),carId:carId(),color:pt.color,paintOverride:pt.paintOverride,shopEquipped:pt.shopEquipped,skinHood:pt.skinHood,username:myUsername(),voiceOn:!!window.__apexVoiceOn,ready:!!ready,x:st&&st.player?st.player.x||0:0,dist:st?st.distance||0:0,t:Date.now()}}
 function show(t){box.classList.remove('hidden');box.innerHTML=t}
 /* Big blue Party code badge, top-left (added; menu box kept as-is) */
 window.__apexShowPartyCode=function(code){try{
@@ -6498,7 +6509,7 @@ window.__apexHidePartyCode=function(){try{var b=document.getElementById('apexPar
 btn.style.display='none';document.getElementById('btnPartyCreate').onclick=function(){window.__partyAct='1';btn.click()};document.getElementById('btnPartyJoin').onclick=function(){window.__partyAct='2';btn.click()};btn.onclick=async function(){if(!db()){alert('השרת עוד נטען, נסה שוב בעוד רגע');return} try{if(window.__apexAuth&&!window.__apexAuth.currentUser)await window.__apexAuth.signInAnonymously();}catch(e){}
  window.__apexMyReady=false;var act=window.__partyAct||'1';var code;if(act.trim()==='2'){code=prompt('הקלד את קוד ה-Party:','');if(!code)return;}else{code=Math.random().toString(36).slice(2,7);}code=code.toUpperCase().trim();room=code;
  var ref=db().collection('rooms').doc(code);
- try{if(act.trim()==='2'){await ref.set({requests:{[myId]:{car:carName(),carId:carId(),username:myUsername(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:myEntry(false)},host:myId},{merge:true});}}
+ try{if(act.trim()==='2'){var __pt=myPaint();await ref.set({requests:{[myId]:{car:carName(),carId:carId(),color:__pt.color,paintOverride:__pt.paintOverride,shopEquipped:__pt.shopEquipped,skinHood:__pt.skinHood,username:myUsername(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:myEntry(false)},host:myId},{merge:true});}}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
  var isHost=(act.trim()!=='2'),approved=isHost,reqSeen=false,joinSentAt=Date.now(),uiShown=false;
  function leaveParty(msg){try{voiceStop()}catch(e){} try{ref.update({['players.'+myId]:firebase.firestore.FieldValue.delete(),['requests.'+myId]:firebase.firestore.FieldValue.delete()})}catch(e){} room=null;started=false;window.__apexPartyStarted=false;window.__apexPartyWasRacing=false;approved=false;window.__apexMyReady=false;window.__apexGhostData=null;window.__apexPartyPlayers={};if(unsub)unsub();box.classList.add('hidden');window.__apexHidePartyCode();if(msg)alert(msg)}
@@ -6662,14 +6673,14 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
    }
   }
   var __now=Date.now();ids=ids.filter(function(i){return i===myId||__now-(pl[i].t||0)<20000});console.log('[party] snapshot',ids.map(function(i){return i+(i===myId?'(me)':'')+' car='+(pl[i].carId||pl[i].car)+' ready='+!!pl[i].ready+' age='+Math.round((__now-(pl[i].t||0))/1000)+'s'}).join(' | '));var el=document.getElementById('privPlayers');if(el)el.innerHTML='שחקנים ב-Party:<br>'+ids.map(function(i){return (i===myId?'👤 אתה: ':'👥 חבר: ')+playerLabel(pl[i].username,i)+' · '+(pl[i].car||'')+(pl[i].ready?' · <b style="color:#4ade80">✅ READY</b>':' · <span style="color:#fbbf24">⏳ לא מוכן</span>')}).join('<br>');window.__apexPartyPlayers=pl;
-if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
+if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',color:reqs[rid].color||null,paintOverride:!!reqs[rid].paintOverride,shopEquipped:reqs[rid].shopEquipped||null,skinHood:reqs[rid].skinHood||null,username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
   var other=ids.filter(function(i){return i!==myId}).sort(function(a,b){return (pl[b].t||0)-(pl[a].t||0)})[0];if(!other){window.__apexGhostData=null;if(started||window.__apexMyReady){started=false;window.__apexPartyStarted=false;var __scr0=window.__apexGetState?window.__apexGetState().screen:'';if(__scr0==='MENU'||__scr0==='GAMEOVER'){window.__apexMyReady=false;var __ps0=document.getElementById('privStatus');if(__ps0)__ps0.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';console.log('[party] friend left - ready reset')}}}
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started&&(window.__apexGetState?window.__apexGetState().screen:'MENU')==='MENU'){started=true;window.__apexPartyStarted=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
   if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other||window.__apexGhostData.carId!==__gd.carId){console.log('[party] friend car',__gd.carId,__gd.car);try{var __fid0=ghostResolveCarId(__gd);if(window.__apexLoadCarModel&&!(window.__apexCarModels&&window.__apexCarModels[__fid0]))window.__apexLoadCarModel(__fid0)}catch(e){}}window.__apexGhostData=__gd;}
  });
  window.__apexPartyRef=ref;window.__apexPartyApproved=function(){return approved};window.__apexPartySyncState={getRoom:function(){return room},myId:myId,myEntry:myEntry,resetAfterRace:function(){started=false;window.__apexPartyStarted=false;window.__apexMyReady=false;var ps=document.getElementById('privStatus');if(ps)ps.innerHTML='🏁 לחץ צא לכביש כשתהיה מוכן';try{ref.set({players:{[myId]:myEntry(false)}},{merge:true})}catch(e){}console.log('[party] ready reset after race')}};if(!window.__apexPartySyncStarted){window.__apexPartySyncStarted=true;setInterval(function(){try{var S=window.__apexPartySyncState;if(!S||!S.getRoom()||!window.__apexPartyRef||!(window.__apexPartyApproved&&window.__apexPartyApproved()))return;var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr!=='PLAYING'&&scr!=='PAUSED'&&scr!=='MENU'&&scr!=='GAMEOVER')return;if(scr==='PLAYING'||scr==='PAUSED'){window.__apexPartyWasRacing=true;window.__apexMyReady=true}else if(window.__apexPartyWasRacing){window.__apexPartyWasRacing=false;if(S.resetAfterRace)S.resetAfterRace()}var e=S.myEntry(window.__apexMyReady);if(scr==='MENU'){e.dist=0;e.x=0}window.__apexPartyRef.set({players:{[S.myId]:e}},{merge:true});}catch(e){}},400);}
  // ghost car render loop — per-frame (rAF) so platform+car+name move smoothly, no 100ms shake
- var ghostName=null,ghostNameText='',ghostHolder=null,ghostCloneCache={},ghostShownId=null,ghostLastTry=0,ghostLastT=0;
+ var ghostName=null,ghostNameText='',ghostHolder=null,ghostCloneCache={},ghostShownId=null,ghostLastTry=0,ghostLastT=0,ghostPaintKey='';
  var GHOST_CAR_BY_NAME={'CITY BEAT-UP 1.1':'RUSTY_HATCH','90s FAMILY WAGON':'OLD_SEDAN','APEX STREET GT':'STREET_GT','VIPER TURBO RS':'TURBO_RS','PHANTOM V10 TRACK':'PHANTOM_V10','HYPERION W16':'HYPER_X','OMEGA QUANTUM X':'OMEGA_PROTOTYPE','VALKYRIE GTR-X':'APEX_HYPER_GT','ROSSO TAURUS V12':'ROSSO_TAURUS_V12','SUPERFAST 812 V12':'SUPERFAST_812_V12','CYBER ROADSTER':'CYBER_ROADSTER','AERO FLATLINE GT':'AERO_FLATLINE','NEON VIPER X':'NEON_VIPER_X','VOID ARROW R':'VOID_ARROW_R','TOURING BIKE':'BIKE_TOURING','SIDECAR BIKE':'BIKE_SIDECAR','STUNT SCOOTER':'BIKE_HOVER','SOLAR PHANTOM Z':'SOLAR_PHANTOM_Z'};
  function ghostResolveCarId(g){var defs=window.__apexModelDefs||{};if(g.carId&&defs[g.carId])return g.carId;
   var nm=String(g.car||'').replace(/[^\x20-\x7E]/g,'').trim();if(GHOST_CAR_BY_NAME[nm])return GHOST_CAR_BY_NAME[nm];
@@ -6686,9 +6697,14 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
   else{ghostName.material.map=tex;ghostName.material.needsUpdate=true}
   console.log('[party] nameplate',txt);
  }catch(e){console.log('[party] nameplate error',e)}}
- function ghostFallbackCar(fid){var g=new THREE.Group();g.name='ghostFallback';
+ function ghostPaintColor(g){var shop={skin_gold:'#f59e0b',skin_neon:'#a855f7',spray_fire:'#dc2626',spray_graffiti:'#06b6d4',spray_camo:'#4d7c0f'}[g&&g.shopEquipped];return (g&&g.paintOverride&&g.color)?g.color:(shop||(g&&g.color)||(g&&g.skinHood)||null)}
+ function ghostApplyPaint(obj,g,fid){try{var col=ghostPaintColor(g);if(!col||!obj)return;var def=(window.__apexModelDefs&&window.__apexModelDefs[fid])||{};if(def.noPaint)return;
+  if(obj.userData.__ghostBodyMat){obj.userData.__ghostBodyMat.color.set(col);return}
+  (obj.userData.__ghostBodyMats||[]).forEach(function(m){try{m.color.set(col)}catch(e){}});
+  console.log('[party] ghost paint',fid,col)}catch(e){}}
+ function ghostFallbackCar(fid,g){var g2=new THREE.Group();g2.name='ghostFallback';
   var cols=[0xff4d00,0x00d2ff,0xe6ff00,0xff2a7a,0x22ff88,0xa855f7],h=0;for(var i=0;i<fid.length;i++)h=(h*31+fid.charCodeAt(i))>>>0;
-  var bodyMat=new THREE.MeshStandardMaterial({color:cols[h%cols.length],metalness:.6,roughness:.35});
+  var bodyMat=new THREE.MeshStandardMaterial({color:ghostPaintColor(g)||cols[h%cols.length],metalness:.6,roughness:.35});g2.userData.__ghostBodyMat=bodyMat;var g=g2;
   var darkMat=new THREE.MeshStandardMaterial({color:0x111827,metalness:.4,roughness:.6});
   var body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.55,4.4),bodyMat);body.position.y=.55;g.add(body);
   var nose=new THREE.Mesh(new THREE.BoxGeometry(1.8,.38,1),bodyMat);nose.position.set(0,.45,-2.35);g.add(nose);
@@ -6702,9 +6718,18 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
   var def=(window.__apexModelDefs&&window.__apexModelDefs[fid])||{};
   var sc=def.scale||1;
   var clone=src.clone(true);
+  var __matMap=new Map(),__bodyMats=[];
   clone.traverse(function(o){o.visible=true;o.frustumCulled=false;
+   if(o.isMesh&&o.material){var __arr=Array.isArray(o.material);
+    var __ms=(__arr?o.material:[o.material]).map(function(m){if(!m)return m;if(!__matMap.has(m))__matMap.set(m,m.clone());return __matMap.get(m)});
+    o.material=__arr?__ms:__ms[0];}
    var ms=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
-   ms.forEach(function(m){if(m&&m.opacity===0){m.opacity=1;m.transparent=false}})});
+   ms.forEach(function(m){if(!m)return;if(m.opacity===0){m.opacity=1;m.transparent=false}
+    if(!def.noPaint&&!/glass|window|windshield|tire|tyre|wheel|rim|chrome|light|lamp|interior|seat|carbon|plastic|rubber|grille|mirror|black|dark|trim/i.test(m.name||'')&&(m.name==='Body_Color'||/body|paint|carpaint|exterior|shell|panel|door|fender|hood|roof|tank|fairing|color|colour/i.test(m.name||''))&&__bodyMats.indexOf(m)<0)__bodyMats.push(m)})});
+  if(!def.noPaint&&!__bodyMats.length){var __counts=new Map();
+   clone.traverse(function(o){if(o.isMesh&&o.visible!==false){(Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){if(m&&m.color&&!m.transparent&&!/glass|window|windshield|tire|tyre|wheel|rim|chrome|light|lamp|interior|seat|carbon|plastic|rubber|grille|mirror|black|dark|trim/i.test(m.name||''))__counts.set(m,(__counts.get(m)||0)+1)})}});
+   var __best=null,__bestN=0;__counts.forEach(function(n,m){if(n>__bestN){__bestN=n;__best=m}});if(__best)__bodyMats.push(__best)}
+  clone.userData.__ghostBodyMats=__bodyMats;
   clone.visible=true;
   clone.position.set(0,(def.y||0)*sc+0.18,def.z||0);
   clone.rotation.set(0,def.rotY||0,0);
@@ -6734,10 +6759,12 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
   var wantShown=__src?__fid:__fid+'|fallback';
   if(ghostShownId!==wantShown){ /* swap only on change: fallback -> real model once, then it persists */
    while(ghostHolder.children.length)ghostHolder.remove(ghostHolder.children[0]);
-   var carObj=__src?ghostMakeClone(__fid,__src):ghostFallbackCar(__fid);
+   var carObj=__src?ghostMakeClone(__fid,__src):ghostFallbackCar(__fid,g);
    carObj.traverse(function(o){o.visible=true;o.frustumCulled=false});carObj.visible=true;
-   ghostHolder.add(carObj);ghostShownId=wantShown;
+   ghostHolder.add(carObj);ghostShownId=wantShown;ghostPaintKey='';
    console.log('[party] ghost showing',wantShown)}
+  var __pk=wantShown+'|'+(g.color||'')+'|'+(g.shopEquipped||'')+'|'+(g.paintOverride?1:0)+'|'+(g.skinHood||'');
+  if(ghostPaintKey!==__pk&&ghostHolder.children.length){ghostPaintKey=__pk;ghostApplyPaint(ghostHolder.children[0],g,__fid)}
   setGhostName(g.username,g.id);if(ghostName&&ghostName.parent!==ghost)ghost.add(ghostName);
   var st=window.__apexGetState?window.__apexGetState():null,scr=st?st.screen:'',myDist=st?st.distance:0;
   if(scr==='MENU'){
