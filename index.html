@@ -5555,7 +5555,7 @@
 
           const targetSteer = steerInput * 0.45 * Math.max(0.15, steerSpeedFactor);
           p.steerAngle += (targetSteer - p.steerAngle) * Math.min(1, 5.2 * dt);
-          const targetRoll = maxLateralVel > 0.01 ? -(p.vx / maxLateralVel) * (isRealistic ? 0.0275 : 0.11) : 0; /* ריאליסטי: הטיה עדינה פי 4 */ /* בלי חלוקה באפס בעצירה */
+          const targetRoll = maxLateralVel > 0.01 ? -(p.vx / maxLateralVel) * (isRealistic ? 0.0087 : 0.11) : 0; /* ריאליסטי: הטיה מקסימום חצי מעלה */ /* בלי חלוקה באפס בעצירה */
           p.rollAngle += (targetRoll - p.rollAngle) * Math.min(1, 4.5 * dt);
 
           const nearGasBay = isRealistic && state.gasStations.some(gs => Math.abs(gs.z) < 13);
@@ -6342,7 +6342,7 @@
             camera.rotation.order = 'YXZ';
             camera.rotation.y = -p.steerAngle * 0.08 - Math.atan(roadSlopeAt(state.distance + 28)) * 0.55;
             camera.rotation.x = p.pitchAngle * 0.4;
-            camera.rotation.z = p.rollAngle * 0.7;
+            camera.rotation.z = saveData.gameMode === 'REALISTIC' ? 0 : p.rollAngle * 0.7;
           } else if (state.cameraMode === 'CHASE') {
             if (cockpitRig) cockpitRig.visible = false;
             if (exteriorCarMesh) {
@@ -6358,7 +6358,7 @@
             camera.rotation.order = 'YXZ';
             camera.rotation.y = -p.steerAngle * 0.06 - Math.atan(roadSlopeAt(state.distance + 28)) * 0.45;
             camera.rotation.x = -0.14;
-            camera.rotation.z = p.rollAngle * 0.35;
+            camera.rotation.z = saveData.gameMode === 'REALISTIC' ? 0 : p.rollAngle * 0.35;
           } else if (state.cameraMode === 'HOOD') {
             if (cockpitRig) cockpitRig.visible = false;
             if (exteriorCarMesh) exteriorCarMesh.visible = false;
@@ -6368,7 +6368,7 @@
             camera.rotation.order = 'YXZ';
             camera.rotation.y = -p.steerAngle * 0.08 - Math.atan(roadSlopeAt(state.distance + 28)) * 0.55;
             camera.rotation.x = p.pitchAngle * 0.35 - 0.03;
-            camera.rotation.z = p.rollAngle * 0.5;
+            camera.rotation.z = saveData.gameMode === 'REALISTIC' ? 0 : p.rollAngle * 0.5;
           } else {
             if (cockpitRig) cockpitRig.visible = false;
             if (exteriorCarMesh) {
