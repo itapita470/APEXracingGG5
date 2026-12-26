@@ -3332,6 +3332,11 @@
           window.__apexModelForCar = function() {
             return (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id) || 'STREET_GT';
           };
+          /* equipped car for Party (getActiveCar is inside this IIFE, party script cannot see it) */
+          window.__apexEquippedCar = function() {
+            const c = GARAGE_CARS.find(x => x.id === saveData.equippedCar) || getActiveCar();
+            return { id: c.id, name: c.name };
+          };
           window.__apexRefreshCarModel = function() {
             const want = window.__apexModelForCar();
             if (!window.__apexCarModels[want] && window.__apexLoadCarModel) window.__apexLoadCarModel(want);
@@ -5810,7 +5815,7 @@
                מרחק גדול יותר + lookAt נמוך מעלים את הרכב למרכז-עליון של המסך בלי להקטין אותו מדי:
                דסקטופ הרכב ~28-49% מגובה המסך, פורטרט ~28-42% (הפאנל גבוה יותר שם). */
             const portrait = camera.aspect < 0.8;
-            const camDist = portrait ? 10.5 : 7.0;
+            const camDist = (portrait ? 10.5 : 7.0) + (window.__apexGhostData ? (portrait ? 2.0 : 1.9) : 0); /* party: pull back so both cars fit */
             camera.position.set(Math.sin(angle) * camDist, portrait ? 2.6 : 2.3, Math.cos(angle) * camDist - 0.8);
             camera.lookAt(0, portrait ? -0.6 : 0.15, -0.8);
             renderer.render(scene, camera);
@@ -6468,8 +6473,8 @@
 ready(function(){var btn=document.getElementById('btnPrivate'),box=document.getElementById('privateBox');if(!btn)return;
 var myId='p'+Math.random().toString(36).slice(2,9),room=null,unsub=null,ghost=null,started=false;
 function db(){return window.__apexDb}
-function carName(){try{return getActiveCar().name}catch(e){return 'רכב'}}
-function carId(){try{return getActiveCar().id}catch(e){return 'STREET_GT'}}
+function carName(){try{return window.__apexEquippedCar().name}catch(e){return 'רכב'}}
+function carId(){try{return window.__apexEquippedCar().id}catch(e){try{return window.__apexModelForCar()}catch(e2){return 'STREET_GT'}}}
 function myUsername(){try{var u=window.APEX_PLAYER;if(u&&!u.guest&&u.username&&u.username!=='אורח')return String(u.username).slice(0,24)}catch(e){}return null}
 function playerLabel(username,id){if(username)return username;var h=0,str=String(id||'guest');for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;return 'PLAYER '+(1000+(h%9000))}
 window.__apexMyReady=false;
@@ -6660,7 +6665,7 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
 if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElementById('req_'+rid))return;var rb=document.createElement('div');rb.id='req_'+rid;rb.style.cssText='position:fixed;left:10px;top:35%;z-index:300;background:#1e1b4b;color:#fff;padding:12px;border-radius:14px;font-weight:800';rb.innerHTML='🎉 בקשת הצטרפות ל-Party<br>'+playerLabel(reqs[rid].username,rid)+'<br>'+reqs[rid].car+'<br><button class="btn-race px-3 py-1 bg-green-500 text-white">אשר ✅</button> <button class="btn-race px-3 py-1 bg-red-500 text-white">דחה ❌</button>';document.body.appendChild(rb);var bs=rb.querySelectorAll('button');bs[0].onclick=function(){ref.set({players:{[rid]:{car:reqs[rid].car,carId:reqs[rid].carId||'STREET_GT',username:reqs[rid].username||null,ready:false,x:0,dist:0,t:Date.now()}},requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};bs[1].onclick=function(){ref.set({requests:{[rid]:firebase.firestore.FieldValue.delete()}},{merge:true});rb.remove();};});}
   var other=ids.filter(function(i){return i!==myId}).sort(function(a,b){return (pl[b].t||0)-(pl[a].t||0)})[0];if(!other)window.__apexGhostData=null;
   if(other&&pl[myId]&&pl[myId].ready&&pl[other].ready&&!started){started=true;var sb=document.getElementById('btnStart')||document.querySelector('[id*=Start]');if(sb)sb.click();}
-  if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other)console.log('[party] ghost data',__gd);window.__apexGhostData=__gd;}
+  if(other&&approved){var __gd=Object.assign({},pl[other],{id:other});if(!window.__apexGhostData||window.__apexGhostData.id!==other||window.__apexGhostData.carId!==__gd.carId){console.log('[party] friend car',__gd.carId,__gd.car);try{var __fid0=ghostResolveCarId(__gd);if(window.__apexLoadCarModel&&!(window.__apexCarModels&&window.__apexCarModels[__fid0]))window.__apexLoadCarModel(__fid0)}catch(e){}}window.__apexGhostData=__gd;}
  });
  window.__apexPartyRef=ref;window.__apexPartyApproved=function(){return approved};window.__apexPartySyncState={getRoom:function(){return room},myId:myId,myEntry:myEntry};if(!window.__apexPartySyncStarted){window.__apexPartySyncStarted=true;setInterval(function(){try{var S=window.__apexPartySyncState;if(!S||!S.getRoom()||!window.__apexPartyRef||!(window.__apexPartyApproved&&window.__apexPartyApproved()))return;var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr!=='PLAYING'&&scr!=='PAUSED'&&scr!=='MENU')return;if(scr!=='MENU')window.__apexMyReady=true;var e=S.myEntry(window.__apexMyReady);if(scr==='MENU'){e.dist=0;e.x=0}window.__apexPartyRef.set({players:{[S.myId]:e}},{merge:true});}catch(e){}},400);}
  // ghost car render loop — per-frame (rAF) so platform+car+name move smoothly, no 100ms shake
@@ -6716,8 +6721,8 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  function ghostTick(now){requestAnimationFrame(ghostTick);try{
   var dt=Math.min(0.05,Math.max(0.001,(now-(ghostLastT||now))/1000));ghostLastT=now;
   if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene()){if(ghost)ghost.visible=false;return}
-  if(!ghost){ghost=new THREE.Group();var plat=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,0.18,32),new THREE.MeshStandardMaterial({color:0x111827,metalness:.5,roughness:.5}));plat.position.y=0.09;plat.name='plat';ghost.add(plat);
-   var ring=new THREE.Mesh(new THREE.TorusGeometry(2.3,.05,10,48),new THREE.MeshBasicMaterial({color:0x00d2ff}));ring.rotation.x=Math.PI/2;ring.position.y=.19;ring.name='platRing';ghost.add(ring);
+  if(!ghost){ghost=new THREE.Group();var plat=new THREE.Mesh(new THREE.CylinderGeometry(2.0,2.0,0.18,32),new THREE.MeshStandardMaterial({color:0x111827,metalness:.5,roughness:.5}));plat.position.y=0.09;plat.name='plat';ghost.add(plat);
+   var ring=new THREE.Mesh(new THREE.TorusGeometry(2.0,.05,10,48),new THREE.MeshBasicMaterial({color:0x00d2ff}));ring.rotation.x=Math.PI/2;ring.position.y=.19;ring.name='platRing';ghost.add(ring);
    ghostHolder=new THREE.Group();ghostHolder.name='ghostCarHolder';ghost.add(ghostHolder);
    setGhostName(window.__apexGhostData.username,window.__apexGhostData.id);if(ghostName)ghost.add(ghostName);
    window.__apexGetScene().add(ghost);console.log('[party] ghost group added to scene')}
@@ -6740,7 +6745,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=true});
    /* same angle formula as the orbiting menu camera, updated every frame: smooth, beside player car */
    var __ang=now*0.00035;
-   ghost.position.set(Math.cos(__ang)*3.1,0.22,-0.8-Math.sin(__ang)*3.1);
+   var __lat=(window.innerWidth<window.innerHeight*0.8)?3.6:4.7;ghost.position.set(Math.cos(__ang)*__lat,0.22,-0.8-Math.sin(__ang)*__lat);
    ghost.rotation.y+=dt*0.2;
   }else{
    ghost.visible=Math.abs((g.dist||0)-myDist)<120;
