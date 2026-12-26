@@ -9235,7 +9235,7 @@ function owApplyDamageVisual(g,health){
   var f=0.55+Math.min(1,Math.max(0,(lost-show[i])/35))*0.75;
   if(m.userData.base)m.scale.set(m.userData.base[0]*f,m.userData.base[1]*f,m.userData.base[2]*f);
  });
- dmg.scratches.forEach(function(m,i){m.visible=lost>18+i*22});
+ dmg.scratches.forEach(function(m,i){m.visible=lost>[0.1,18,40][i]});
  dmg.hood.visible=lost>42;
  dmg.hood.rotation.x=-0.12-Math.max(0,lost-42)*0.012; /* hood pops/bends up */
  dmg.hood.position.y=1.18+Math.max(0,lost-42)*0.012;
@@ -9549,9 +9549,9 @@ function owLaunchSolid(o){
   vy:5+Math.min(8,sp*0.28),rx:(Math.random()-0.5)*7,rz:(Math.random()-0.5)*7,
   ry:(Math.random()-0.5)*4,t:0,settled:false});
  owSparks(o.x,1.1,o.z,o.kind==='tree'?22:14);owCrashSound(sp>12);
- /* lamp posts / small street objects barely scratch the car (1-2 max);
-    a tree is a medium hit. Cars and buildings below hurt much more. */
- owDamage(o.kind==='tree'?Math.min(7,1+sp*0.16):Math.min(2,0.5+sp*0.04));
+ /* bins/lamps/signs/benches barely scratch the car (0.2 max);
+    a tree is ~1 max. Cars and buildings below hurt much more. */
+ owDamage(o.kind==='tree'?Math.min(1,0.25+sp*0.02):Math.min(0.2,0.05+sp*0.004));
  me.speed*=o.kind==='tree'?0.62:0.78;
 }
 function owCollideSolids(px,pz){
