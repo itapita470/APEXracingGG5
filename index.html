@@ -3264,6 +3264,7 @@
             BIKE_SIDECAR: { url: 'https://polyfork.dev/cdn/motorcycle-and-sidecar-7d39b8.glb', rotY: Math.PI, z: 0, scale: 1.5 },
             BIKE_HOVER: { url: 'https://mint.gg/free-3d-models/download/electric-scooter-rider.glb', rotY: Math.PI, z: 0, y: 0.948, scale: 0.98, noPaint: true } /* אדם+קורקינט במודל אחד CC0 mint.gg, ידיים על הקידון; פונה +z ולכן PI, מקור במרכז הגובה ולכן y */
           };
+          window.__apexModelDefs = APEX_MODEL_DEFS; /* נגיש גם לסקריפט ה-Party (רכב החבר) */
           window.__apexModelForCar = function() {
             return (typeof getActiveCar === 'function' && getActiveCar() && getActiveCar().id) || 'STREET_GT';
           };
@@ -5741,9 +5742,13 @@
             const angle = performance.now() * 0.00035;
             camera.fov = 52;
             camera.updateProjectionMatrix();
-            const camDist = camera.aspect < 0.8 ? 8.6 : 5.8;
-            camera.position.set(Math.sin(angle) * camDist, 2.05, Math.cos(angle) * camDist - 0.8);
-            camera.lookAt(0, 0.72, -0.8);
+            /* מסגור תפריט: הרכב כולו מעל הפאנל הרחב/נמוך (תופס ~35-45% תחתונים בדסקטופ).
+               מרחק גדול יותר + lookAt נמוך מעלים את הרכב למרכז-עליון של המסך בלי להקטין אותו מדי:
+               דסקטופ הרכב ~28-49% מגובה המסך, פורטרט ~28-42% (הפאנל גבוה יותר שם). */
+            const portrait = camera.aspect < 0.8;
+            const camDist = portrait ? 10.5 : 7.0;
+            camera.position.set(Math.sin(angle) * camDist, portrait ? 2.6 : 2.3, Math.cos(angle) * camDist - 0.8);
+            camera.lookAt(0, portrait ? -0.6 : 0.15, -0.8);
             renderer.render(scene, camera);
             return;
           }
@@ -6396,12 +6401,57 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  });
  setInterval(function(){if(!room||!started||!approved)return;try{var st=window.__apexState||{};ref.set({players:{[myId]:{car:carName(),carId:(typeof getActiveCar==='function'?getActiveCar().id:'STREET_GT'),ready:true,x:(window.__apexGetState?window.__apexGetState().player.x:0),dist:(window.__apexGetState?window.__apexGetState().distance:0),t:Date.now()}}},{merge:true});}catch(e){}},400);
  // ghost car render loop
+ function ghostFallbackCar(fid){var g=new THREE.Group();g.name='ghostFallback';
+  var cols=[0xff4d00,0x00d2ff,0xe6ff00,0xff2a7a,0x22ff88,0xa855f7],h=0;for(var i=0;i<fid.length;i++)h=(h*31+fid.charCodeAt(i))>>>0;
+  var bodyMat=new THREE.MeshStandardMaterial({color:cols[h%cols.length],metalness:.6,roughness:.35});
+  var darkMat=new THREE.MeshStandardMaterial({color:0x111827,metalness:.4,roughness:.6});
+  var body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.55,4.4),bodyMat);body.position.y=.55;g.add(body);
+  var nose=new THREE.Mesh(new THREE.BoxGeometry(1.8,.38,1),bodyMat);nose.position.set(0,.45,-2.35);g.add(nose);
+  var cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.52,2.1),darkMat);cabin.position.set(0,1.05,.25);g.add(cabin);
+  var wing=new THREE.Mesh(new THREE.BoxGeometry(1.9,.08,.45),darkMat);wing.position.set(0,1.05,2.15);g.add(wing);
+  var wheelGeo=new THREE.CylinderGeometry(.37,.37,.34,18);wheelGeo.rotateZ(Math.PI/2);
+  [[-.95,-1.5],[.95,-1.5],[-.95,1.5],[.95,1.5]].forEach(function(w){var wm=new THREE.Mesh(wheelGeo,darkMat);wm.position.set(w[0],.37,w[1]);g.add(wm)});
+  g.position.y=.18;return g}
  setInterval(function(){try{if(!window.__apexGhostData||!window.__apexGetScene||!window.__apexGetScene())return;
-  if(!ghost){ghost=new THREE.Group();var plat=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,0.18,32),new THREE.MeshStandardMaterial({color:0x111827}));plat.position.y=0.09;plat.name='plat';ghost.add(plat);window.__apexGetScene().add(ghost);}
+  if(!ghost){ghost=new THREE.Group();var plat=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.3,0.18,32),new THREE.MeshStandardMaterial({color:0x111827,metalness:.5,roughness:.5}));plat.position.y=0.09;plat.name='plat';ghost.add(plat);
+   var ring=new THREE.Mesh(new THREE.TorusGeometry(2.3,.05,10,48),new THREE.MeshBasicMaterial({color:0x00d2ff}));ring.rotation.x=Math.PI/2;ring.position.y=.19;ring.name='platRing';ghost.add(ring);
+   window.__apexGetScene().add(ghost);}
   var __fid=window.__apexGhostData.carId||'STREET_GT';
-  if(ghost.userData.carId!==__fid){if(window.__apexLoadCarModel)window.__apexLoadCarModel(__fid);var __src=window.__apexCarModels&&window.__apexCarModels[__fid];if(__src){while(ghost.children.length>1)ghost.remove(ghost.children[1]);var __clone=__src.clone(true);__clone.position.y=(__src.position.y||0)+0.18;ghost.add(__clone);ghost.userData.carId=__fid;}}
+  var __src=window.__apexCarModels&&window.__apexCarModels[__fid];
+  if(!__src&&window.__apexLoadCarModel)window.__apexLoadCarModel(__fid);
+  if(ghost.userData.carId!==__fid||(__src&&ghost.userData.cloneId!==__fid)){
+   while(ghost.children.length>2)ghost.remove(ghost.children[2]);
+   if(__src){
+    /* המודל המקורי מוסתר כשהוא לא הרכב הנבחר (refresh) — ההעתק חייב להיראות,
+       עם טרנספורם נקי מה-def ולא מהמצב של הרכב הנבחר. */
+    var __def=(window.__apexModelDefs&&window.__apexModelDefs[__fid])||{};
+    var __sc=__def.scale||1;
+    var __clone=__src.clone(true);
+    __clone.traverse(function(o){o.visible=true});
+    __clone.visible=true;
+    __clone.position.set(0,(__def.y||0)*__sc+0.18,__def.z||0);
+    __clone.rotation.set(0,__def.rotY||0,0);
+    __clone.scale.set(__sc,__sc,__sc);
+    ghost.add(__clone);ghost.userData.cloneId=__fid;
+   }else{
+    ghost.add(ghostFallbackCar(__fid));ghost.userData.cloneId=null;
+   }
+   ghost.userData.carId=__fid;
+  }
   var g=window.__apexGhostData,myDist=(window.__apexGetState?window.__apexGetState().distance:0);
-  var scr=window.__apexGetState?window.__apexGetState().screen:'';if(scr==='MENU'){ghost.visible=true;ghost.children[0].visible=true;ghost.position.set(3.2,0,0.5);ghost.rotation.y+=0.02;}else{ghost.visible=Math.abs(g.dist-myDist)<120;ghost.children[0].visible=false;ghost.rotation.y=0;ghost.position.set(g.x||0,0,-(g.dist-myDist));}
+  var scr=window.__apexGetState?window.__apexGetState().screen:'';
+  if(scr==='MENU'){
+   ghost.visible=true;
+   ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=true});
+   /* לצד רכב השחקן ביחס למצלמת התפריט המסתובבת, באותו עומק וגובה, מעל הפאנל */
+   var __ang=performance.now()*0.00035;
+   ghost.position.set(Math.cos(__ang)*3.4,0.22,-0.8-Math.sin(__ang)*3.4);
+   ghost.rotation.y+=0.02;
+  }else{
+   ghost.visible=Math.abs(g.dist-myDist)<120;
+   ghost.children.forEach(function(c){if(c.name==='plat'||c.name==='platRing')c.visible=false});
+   ghost.rotation.y=0;ghost.position.set(g.x||0,0,-(g.dist-myDist));
+  }
  }catch(e){}},100);
 };});
 })();
