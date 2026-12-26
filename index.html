@@ -6609,10 +6609,164 @@
   </script>
 
 <script>
+/* ===== Realtime Database primary store (2026-12-26) =====
+   Firestore free quota exhausted (429); multiplayer (Party, friends,
+   presence, invites, usernames, lobby) moves to RTDB in the SAME Firebase
+   project, so Auth accounts/money are unchanged. This shim exposes the
+   small Firestore-like API the existing Party/Friends code already uses
+   (collection/doc/set merge/update/get/delete/onSnapshot/where), backed by
+   RTDB REST + polling. Firestore code paths remain as fallback. */
+(function(){
+ var BASE='https://apex-cutter-default-rtdb.firebaseio.com';
+ function encKey(k){return encodeURIComponent(String(k)).replace(/[.!~*'()]/g,function(c){return '%'+c.charCodeAt(0).toString(16).toUpperCase()})}
+ function decKey(k){try{return decodeURIComponent(k)}catch(e){return k}}
+ function isDelete(v){return !!v&&typeof v==='object'&&(v._methodName==='FieldValue.delete'||(v.constructor&&/DeleteFieldValue/.test(v.constructor.name||'')))}
+ function isUnion(v){return !!v&&typeof v==='object'&&(v._methodName==='FieldValue.arrayUnion'||(v.constructor&&/ArrayUnion/.test(v.constructor.name||'')))}
+ function unionEls(v){return v._elements||v.elements||v._values||[]}
+ function clean(v){
+   if(v===undefined)return null;
+   if(isDelete(v))return null;
+   if(Array.isArray(v))return v.map(clean);
+   if(v&&typeof v==='object'){var o={};Object.keys(v).forEach(function(k){if(v[k]!==undefined)o[encKey(k)]=clean(v[k])});return o}
+   return v;
+ }
+ function unclean(v){
+   if(Array.isArray(v))return v.map(unclean);
+   if(v&&typeof v==='object'){
+     var ks=Object.keys(v);
+     if(ks.length&&ks.every(function(k){return /^\d+$/.test(k)})){
+       var arr=[];ks.sort(function(a,b){return a-b}).forEach(function(k){arr[Number(k)]=unclean(v[k])});return arr;
+     }
+     var o={};ks.forEach(function(k){o[decKey(k)]=unclean(v[k])});return o;
+   }
+   return v;
+ }
+ var anonTried=false;
+ async function token(){
+   var auth=window.__apexAuth;
+   if(auth&&!auth.currentUser&&!anonTried){anonTried=true;try{await auth.signInAnonymously()}catch(e){}}
+   if(!auth||!auth.currentUser){var e=new Error('no-auth-user');e.code='rtdb-no-auth';throw e}
+   return await auth.currentUser.getIdToken();
+ }
+ async function req(method,path,body){
+   var t=await token();
+   var url=BASE+'/'+path+'.json?auth='+encodeURIComponent(t);
+   var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+   var opts={method:method,headers:{'Content-Type':'application/json'}};
+   if(body!==undefined)opts.body=JSON.stringify(body);
+   if(ctrl){opts.signal=ctrl.signal;setTimeout(function(){try{ctrl.abort()}catch(e){}},9000)}
+   var res=await fetch(url,opts);
+   if(!res.ok){var txt='';try{txt=await res.text()}catch(e){}
+     var err=new Error('RTDB '+res.status+' '+String(txt).slice(0,140));err.code='rtdb-'+res.status;throw err}
+   try{return await res.json()}catch(e){return null}
+ }
+ /* flatten nested merge object into multi-path PATCH keys */
+ function flatten(prefix,obj,out){
+   Object.keys(obj||{}).forEach(function(k){
+     var v=obj[k],p=prefix?prefix+'/'+encKey(k):encKey(k);
+     if(isDelete(v)){out[p]=null}
+     else if(isUnion(v)){out[p]={__union:unionEls(v).map(clean)}}
+     else if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length){flatten(p,v,out)}
+     else out[p]=clean(v);
+   });
+   return out;
+ }
+ async function patchPaths(coll,id,flat){
+   var keys=Object.keys(flat);
+   for(var i=0;i<keys.length;i++){
+     var k=keys[i];
+     if(flat[k]&&typeof flat[k]==='object'&&flat[k].__union){
+       var cur=await req('GET',encKey(coll)+'/'+encKey(id)+'/'+k);
+       var arr=Array.isArray(unclean(cur))?unclean(cur):[];
+       flat[k].__union.forEach(function(el){var u=unclean(el);
+         if(!arr.some(function(x){return JSON.stringify(x)===JSON.stringify(u)}))arr.push(u)});
+       flat[k]=clean(arr);
+     }
+   }
+   return req('PATCH',encKey(coll)+'/'+encKey(id),flat);
+ }
+ function snapDoc(id,data){
+   return {id:id,exists:data!==null&&data!==undefined,
+     data:function(){return data==null?undefined:data},
+     metadata:{fromCache:false,hasPendingWrites:false}};
+ }
+ function pollMs(coll){return coll==='rooms'?1000:(coll==='presence'?15000:3000)}
+ function Doc(coll,id){this.coll=coll;this.id=String(id)}
+ Doc.prototype.set=function(data,opts){
+   if(opts&&opts.merge)return patchPaths(this.coll,this.id,flatten('',data,{}));
+   return req('PUT',encKey(this.coll)+'/'+encKey(this.id),clean(data));
+ };
+ Doc.prototype.update=function(fields){
+   var flat={};
+   Object.keys(fields||{}).forEach(function(k){
+     var p=k.split('.').map(encKey).join('/'),v=fields[k];
+     if(isDelete(v))flat[p]=null;
+     else if(isUnion(v))flat[p]={__union:unionEls(v).map(clean)};
+     else if(v&&typeof v==='object'&&!Array.isArray(v))flatten(p,v,flat);
+     else flat[p]=clean(v);
+   });
+   return patchPaths(this.coll,this.id,flat);
+ };
+ Doc.prototype.get=async function(){
+   var v=await req('GET',encKey(this.coll)+'/'+encKey(this.id));
+   return snapDoc(this.id,v==null?null:unclean(v));
+ };
+ Doc.prototype.delete=function(){return req('DELETE',encKey(this.coll)+'/'+encKey(this.id))};
+ Doc.prototype.onSnapshot=function(cb,errCb){
+   var self=this,last='__init__',stopped=false;
+   function tick(){
+     if(stopped||document.hidden)return;
+     self.get().then(function(s){
+       var j=JSON.stringify(s.data()||null);
+       if(j!==last){last=j;try{cb(s)}catch(e){console.log('[rtdb] snap cb',e)}}
+     }).catch(function(e){console.log('[rtdb] poll',self.coll,e&&e.code);if(errCb)try{errCb(e)}catch(_){}});
+   }
+   tick();var iv=setInterval(tick,pollMs(this.coll));
+   return function(){stopped=true;clearInterval(iv)};
+ };
+ function Query(coll,field,op,val){this.coll=coll;this.field=field;this.op=op;this.val=val;this._limit=0}
+ Query.prototype.limit=function(n){this._limit=n;return this};
+ Query.prototype.get=async function(){
+   var all=await req('GET',encKey(this.coll))||{};
+   var docs=[];
+   Object.keys(all).forEach(function(k){
+     var d=unclean(all[k]);if(!d||typeof d!=='object')return;
+     var fv=d[this.field],ok=false;
+     if(this.op==='array-contains')ok=Array.isArray(fv)&&fv.indexOf(this.val)>=0;
+     else if(this.op==='==')ok=fv===this.val;
+     if(ok)docs.push(snapDoc(decKey(k),d));
+   }.bind(this));
+   if(this._limit)docs=docs.slice(0,this._limit);
+   return {docs:docs,empty:!docs.length,size:docs.length,
+     forEach:function(fn){docs.forEach(fn)},
+     metadata:{fromCache:false,hasPendingWrites:false}};
+ };
+ Query.prototype.onSnapshot=function(cb,errCb){
+   var self=this,last='__init__',stopped=false;
+   function tick(){
+     if(stopped||document.hidden)return;
+     self.get().then(function(s){
+       var j=JSON.stringify(s.docs.map(function(d){return[d.id,d.data()]}));
+       if(j!==last){last=j;try{cb(s)}catch(e){console.log('[rtdb] query cb',e)}}
+     }).catch(function(e){console.log('[rtdb] query poll',self.coll,e&&e.code);if(errCb)try{errCb(e)}catch(_){}});
+   }
+   tick();var iv=setInterval(tick,3000);
+   return function(){stopped=true;clearInterval(iv)};
+ };
+ function Coll(name){this.name=name}
+ Coll.prototype.doc=function(id){return new Doc(this.name,id)};
+ Coll.prototype.where=function(f,op,v){return new Query(this.name,f,op,v)};
+ window.__apexRtdb={collection:function(n){return new Coll(n)},_base:BASE,_enc:encKey,_clean:clean,_unclean:unclean};
+ window.__apexRtdbReq=req;
+ console.log('[rtdb] primary multiplayer store ready');
+})();
+</script>
+
+<script>
 (function(){function ready(f){document.readyState!=='loading'?f():document.addEventListener('DOMContentLoaded',f)}
 ready(function(){var btn=document.getElementById('btnPrivate'),box=document.getElementById('privateBox');if(!btn)return;
 var myId='p'+Math.random().toString(36).slice(2,9),room=null,unsub=null,ghost=null,started=false;
-function db(){return window.__apexDb}
+function db(){return window.__apexRtdb||window.__apexDb}
 function carName(){try{return window.__apexEquippedCar().name}catch(e){return 'רכב'}}
 function carId(){try{return window.__apexEquippedCar().id}catch(e){try{return window.__apexModelForCar()}catch(e2){return 'STREET_GT'}}}
 function myUsername(){try{var u=window.APEX_PLAYER;if(u&&!u.guest&&u.username&&u.username!=='אורח')return String(u.username).slice(0,24)}catch(e){}return null}
@@ -6958,7 +7112,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
 };});
 })();
 </script>
-<script>(function(){function upd(){if(!window.__apexDb||document.hidden)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=window.__apexDb.collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<130000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,60000);setTimeout(upd,1000);})();</script>
+<script>(function(){function upd(){if(!(window.__apexRtdb||window.__apexDb)||document.hidden)return;var id=localStorage.getItem('apex_lobby_id')||('l'+Math.random().toString(36).slice(2,9));localStorage.setItem('apex_lobby_id',id);var ref=(window.__apexRtdb||window.__apexDb).collection('rooms').doc('__LOBBY__');ref.set({players:{[id]:{t:Date.now()}}},{merge:true});if(window.__apexLobbySub)return;window.__apexLobbySub=true;ref.onSnapshot(function(s){var pl=(s.data()||{}).players||{},n=Object.keys(pl).filter(function(k){return Date.now()-(pl[k].t||0)<130000}).length;var el=document.getElementById('lobbyCount');if(el)el.textContent='👥 שחקנים בלובי: '+n;});}setInterval(upd,60000);setTimeout(upd,1000);})();</script>
 <script>
 /* ===== FRIENDS drawer (Fortnite-style): ESC in lobby only, dims game, right side ===== */
 (function(){
@@ -7107,7 +7261,7 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    if(u&&!u.guest&&u.username&&normName(u.username)&&normName(u.username)!=='אורח')
      return{name:normName(u.username),key:normKey(u.username),uid:u.uid||null};
    return null}
- function db(){return window.__apexDb||null}
+ function db(){return window.__apexRtdb||window.__apexDb||null}
  function pairId(a,b){return [a,b].sort().map(function(k){return String(k).replace(/\s+/g,'_')}).join('__')}
  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
  function status(msg,color){if(msg&&/429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(msg))msg='מכסת שרת נגמרה היום, נסה מחר';lastStatusText=msg||'';var el=$('friendsReqStatus');if(el){el.textContent=msg||'';el.style.color=color||'#bae6fd'}}
@@ -7473,13 +7627,15 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
    try{return await res.json()}catch(e){return{}}
  }
  async function restPatchDoc(coll,docId,payload){
+   console.log('[friends] RTDB PATCH',coll,docId);
+   if(window.__apexRtdb)return await window.__apexRtdb.collection(coll).doc(docId).set(payload,{merge:true});
    var mask=Object.keys(payload).map(function(k){return 'updateMask.fieldPaths='+encodeURIComponent(k)}).join('&');
    var url=restBase()+'/'+coll+'/'+encodeURIComponent(docId)+'?'+mask;
-   console.log('[friends] REST PATCH',coll,docId);
    return await restFetch(url,{method:'PATCH',body:JSON.stringify({fields:restFields(payload)})});
  }
  async function restDeleteDoc(coll,docId){
-   console.log('[friends] REST DELETE',coll,docId);
+   console.log('[friends] RTDB DELETE',coll,docId);
+   if(window.__apexRtdb)return await window.__apexRtdb.collection(coll).doc(docId).delete();
    return await restFetch(restBase()+'/'+coll+'/'+encodeURIComponent(docId),{method:'DELETE'});
  }
  /* Success ONLY on server confirmation: REST ok, or SDK link seen in a
@@ -7535,19 +7691,16 @@ if(d.host===myId){Object.keys(reqs).forEach(function(rid){if(document.getElement
  async function pollLinksRest(){
    if(!myKey||restPollBusy||document.hidden)return;
    if(!drawer||drawer.style.transform.indexOf('110%')>=0)return; /* only when drawer open */
-   if(Date.now()-lastRestPoll<20000)return;
+   if(Date.now()-lastRestPoll<5000)return;
    lastRestPoll=Date.now();restPollBusy=true;
    try{
-     var body={structuredQuery:{from:[{collectionId:'rooms'}],
-       where:{fieldFilter:{field:{fieldPath:'users'},op:'ARRAY_CONTAINS',value:{stringValue:myKey}}}}};
-     var rows=await restFetch(restBase()+':runQuery',{method:'POST',body:JSON.stringify(body)});
-     if(!Array.isArray(rows))return;
+     var qsnap=await db().collection('rooms').where('users','array-contains',myKey).get();
+     var rows=qsnap.docs.map(function(d){return{id:d.id,data:d.data()}});
      var changed=false;
      rows.forEach(function(r){
-       if(!r.document||!r.document.fields)return;
-       var v={};Object.keys(r.document.fields).forEach(function(k){v[k]=fromRestValue(r.document.fields[k])});
+       var v=r.data;if(!v)return;
        if(v.type!=='friendLink'||!v.users||v.users.length!==2)return;
-       v.id=String(r.document.name||'').split('/').pop();v._coll='rooms';v._server=true;
+       v.id=r.id;v._coll='rooms';v._server=true;
        var prev=linksById['rooms/'+v.id];
        if(prev&&(prev.t||0)>(v.t||0))return; /* newer local state wins */
        if(!prev||prev.status!==v.status||prev.t!==v.t||!prev._server){linksById['rooms/'+v.id]=v;changed=true}
