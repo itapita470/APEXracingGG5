@@ -6494,13 +6494,112 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
  try{if(act.trim()==='2'){await ref.set({requests:{[myId]:{car:carName(),carId:carId(),username:myUsername(),t:Date.now()}}},{merge:true});show('⏳ שלחתי בקשה להצטרף ל-Party '+code+'...');}else{await ref.set({players:{[myId]:myEntry(false)},host:myId},{merge:true});}}
  catch(e){alert('שגיאה בחדר: '+e.message);return}
  var isHost=(act.trim()!=='2'),approved=isHost,reqSeen=false,joinSentAt=Date.now(),uiShown=false;
- function leaveParty(msg){try{ref.update({['players.'+myId]:firebase.firestore.FieldValue.delete(),['requests.'+myId]:firebase.firestore.FieldValue.delete()})}catch(e){} room=null;started=false;approved=false;window.__apexGhostData=null;window.__apexPartyPlayers={};if(unsub)unsub();box.classList.add('hidden');window.__apexHidePartyCode();if(msg)alert(msg)}
+ function leaveParty(msg){try{voiceStop()}catch(e){} try{ref.update({['players.'+myId]:firebase.firestore.FieldValue.delete(),['requests.'+myId]:firebase.firestore.FieldValue.delete()})}catch(e){} room=null;started=false;approved=false;window.__apexGhostData=null;window.__apexPartyPlayers={};if(unsub)unsub();box.classList.add('hidden');window.__apexHidePartyCode();if(msg)alert(msg)}
  function showPartyUI(){if(uiShown)return;uiShown=true;
   show('🎉 Party <b dir="ltr">'+code+'</b><br><span id="privPlayers">מחכה לחבר...</span><br><button id="privReady" class="btn-race px-3 py-1 bg-green-500 text-white font-black">צא לכביש 🏁</button> <button id="privCopy" class="btn-race px-3 py-1 bg-amber-500 text-white font-black">📋 העתק קוד</button> <button id="privLeave" class="btn-race px-3 py-1 bg-red-500 text-white font-black">Leave Party 🚪</button>');window.__apexShowPartyCode(code);
   document.getElementById('privCopy').onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(code);alert('הקוד הועתק: '+code)};
   document.getElementById('privLeave').onclick=function(){leaveParty('יצאת מה-Party 👋')};
   document.getElementById('privReady').onclick=function(){if(!approved)return;ref.set({players:{[myId]:myEntry(true)}},{merge:true});show('🎉 Party <b dir="ltr">'+code+'</b> — מוכן! מחכה שגם החבר ילחץ צא לכביש');};
+  voicePanelShow();
  }
+
+ /* ===== Party VOICE CHAT (WebRTC, signaling via Firestore rooms/{code}/voice/{playerId}) =====
+    Security note: signaling docs live in the room doc tree; Firestore rules should only
+    allow room members to read/write their own voice doc + candidates. Audio is P2P (DTLS-SRTP). */
+ var voice={on:false,muted:false,pc:null,stream:null,unsubs:[],otherId:null,otherSession:null,session:null,answeredFor:null,pendingIce:[],remoteSet:false,panel:null};
+ function voiceStatus(t){var el=document.getElementById('privVoiceStatus');if(el)el.textContent=t;console.log('[voice]',t)}
+ function voiceBtns(){var b=document.getElementById('privVoice'),m=document.getElementById('privMute');
+  if(b){b.textContent=voice.on?'🎤 Voice Chat: דלוק (לחץ לכיבוי)':'🎤 Voice Chat: כבוי (לחץ להדלקה)';b.style.background=voice.on?'#16a34a':'#334155'}
+  if(m){m.textContent=voice.muted?'🔇 מושתק (לחץ לבטל)':'🎤 מיקרופון פתוח (לחץ להשתיק)';m.style.opacity=voice.on?'1':'.45'}}
+ function voicePanelShow(){try{
+  var existing=document.getElementById('apexVoicePanel');if(existing&&!voice.panel)voice.panel=existing;
+  if(!voice.panel){var d=document.createElement('div');d.id='apexVoicePanel';
+   d.style.cssText='position:fixed;left:12px;bottom:118px;z-index:260;background:rgba(2,10,24,.88);border:2px solid #00d2ff;border-radius:16px;padding:10px 12px;color:#fff;font-family:Arial,sans-serif;text-align:center;box-shadow:0 6px 24px rgba(0,210,255,.35)';
+   d.innerHTML='<div style="font-weight:900;font-size:13px;margin-bottom:6px">🎧 Party Voice Chat</div>'
+    +'<button id="privVoice" class="btn-race px-3 py-1 text-white font-black" style="background:#334155;border-radius:10px">🎤 Voice Chat</button> '
+    +'<button id="privMute" class="btn-race px-3 py-1 bg-amber-500 text-white font-black" style="border-radius:10px">🎤</button>'
+    +'<div id="privVoiceStatus" style="font-size:11px;font-weight:800;color:#bae6fd;margin-top:6px">כבוי</div>';
+   document.body.appendChild(d);voice.panel=d;
+   if(!document.getElementById('apexVoiceAudio')){var au=document.createElement('audio');au.id='apexVoiceAudio';au.autoplay=true;au.playsInline=true;au.style.display='none';document.body.appendChild(au)}
+  }
+  /* rebind every show: panel element survives leave/rejoin, handlers must point at current room */
+  document.getElementById('privVoice').onclick=function(){voice.on?voiceStop(true):voiceStart()};
+  document.getElementById('privMute').onclick=function(){if(!voice.on||!voice.stream)return;voice.muted=!voice.muted;voice.stream.getAudioTracks().forEach(function(t){t.enabled=!voice.muted});voiceBtns();voiceStatus(voice.muted?'🔇 אתה מושתק':'🎤 המיקרופון פתוח')};
+  voice.panel.style.display='block';voiceBtns();
+ }catch(e){console.log('[voice] panel error',e)}}
+ function voicePanelHide(){if(voice.panel)voice.panel.style.display='none'}
+ function voiceDoc(){return ref.collection('voice').doc(myId)}
+ function voiceTeardownPc(){if(voice.pc){try{voice.pc.onicecandidate=null;voice.pc.ontrack=null;voice.pc.onconnectionstatechange=null;voice.pc.close()}catch(e){} voice.pc=null}
+  voice.pendingIce=[];voice.remoteSet=false;voice.answeredFor=null;
+  var au=document.getElementById('apexVoiceAudio');if(au)au.srcObject=null}
+ function voiceNewPc(){voiceTeardownPc();
+  var pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  voice.pc=pc;
+  if(voice.stream)voice.stream.getTracks().forEach(function(t){pc.addTrack(t,voice.stream)});
+  pc.onicecandidate=function(e){if(e.candidate){try{voiceDoc().collection('candidates').add({candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex,session:voice.session,t:Date.now()})}catch(err){}}};
+  pc.ontrack=function(e){var au=document.getElementById('apexVoiceAudio');if(au&&e.streams&&e.streams[0]){au.srcObject=e.streams[0];au.play&&au.play().catch(function(){})}};
+  pc.onconnectionstatechange=function(){var st=pc.connectionState;console.log('[voice] pc state',st);
+   if(st==='connected')voiceStatus('✅ מחובר — אפשר לדבר!');
+   else if(st==='connecting')voiceStatus('⏳ מתחבר לחבר...');
+   else if(st==='failed')voiceStatus('❌ החיבור נכשל (רשת חוסמת) — נסה לכבות ולהדליק');
+   else if(st==='disconnected')voiceStatus('⚠️ החבר התנתק מהקול')};
+  return pc}
+ function voiceAddIce(c){if(!voice.pc)return;
+  if(!voice.remoteSet){voice.pendingIce.push(c);return}
+  voice.pc.addIceCandidate(new RTCIceCandidate(c)).catch(function(e){console.log('[voice] ice error',e)})}
+ function voiceFlushIce(){voice.remoteSet=true;var q=voice.pendingIce;voice.pendingIce=[];q.forEach(voiceAddIce)}
+ function voiceListenOther(otherId,otherSession){
+  var cRef=ref.collection('voice').doc(otherId).collection('candidates');
+  var un=cRef.onSnapshot(function(snap){snap.docChanges().forEach(function(ch){if(ch.type!=='added')return;var d=ch.doc.data()||{};
+   if(d.session!==otherSession)return;voiceAddIce({candidate:d.candidate,sdpMid:d.sdpMid,sdpMLineIndex:d.sdpMLineIndex})})});
+  voice.unsubs.push(un)}
+ async function voiceMaybeConnect(otherId,other){
+  if(!voice.on||!other||!other.on)return;
+  if(voice.otherId!==otherId||voice.otherSession!==other.session){
+   voice.otherId=otherId;voice.otherSession=other.session;voiceTeardownPc();voiceListenOther(otherId,other.session);
+  }
+  try{
+   if(isHost){
+    if(!voice.pc){var pc=voiceNewPc();voiceStatus('⏳ מתחבר לחבר...');
+     var offer=await pc.createOffer();await pc.setLocalDescription(offer);
+     await voiceDoc().set({on:true,role:'host',session:voice.session,offer:{type:offer.type,sdp:offer.sdp},t:Date.now()},{merge:true});}
+    else if(other.answer&&other.forSession===voice.session&&!voice.remoteSet){
+     await voice.pc.setRemoteDescription(new RTCSessionDescription(other.answer));voiceFlushIce();}
+   }else{
+    if(other.offer&&voice.answeredFor!==other.session){
+     voice.answeredFor=other.session;var pc2=voiceNewPc();voiceStatus('⏳ מתחבר לחבר...');
+     await pc2.setRemoteDescription(new RTCSessionDescription(other.offer));voiceFlushIce();
+     var ans=await pc2.createAnswer();await pc2.setLocalDescription(ans);
+     await voiceDoc().set({on:true,role:'guest',session:voice.session,answer:{type:ans.type,sdp:ans.sdp},forSession:other.session,t:Date.now()},{merge:true});}
+   }
+  }catch(e){console.log('[voice] connect error',e);voiceStatus('❌ שגיאת חיבור קול — נסה שוב')}
+ }
+ async function voiceStart(){
+  if(!approved){alert('קודם צריך להיות מאושר ב-Party 🎉');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert('הדפדפן לא תומך במיקרופון 🎤');return}
+  voiceStatus('⏳ מבקש אישור מיקרופון...');
+  try{voice.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(e){voiceStatus('❌ אין אישור מיקרופון');alert('לא נתת אישור למיקרופון 🎤\nבלי זה אי אפשר Voice Chat, אבל המשחק ממשיך כרגיל.');return}
+  voice.on=true;voice.muted=false;voice.session='s'+Math.random().toString(36).slice(2,9);
+  voice.otherId=null;voice.otherSession=null;voiceBtns();
+  voiceStatus('⏳ מחכה שהחבר ידליק Voice Chat...');
+  try{await voiceDoc().set({on:true,role:isHost?'host':'guest',session:voice.session,offer:null,answer:null,forSession:null,t:Date.now()},{merge:false})}catch(e){}
+  var un=ref.collection('voice').onSnapshot(function(snap){
+   var found=null;snap.forEach(function(doc){if(doc.id!==myId){var d=doc.data()||{};if(d.on)found={id:doc.id,data:d}}});
+   if(found)voiceMaybeConnect(found.id,found.data);
+   else if(voice.on&&voice.pc){voiceTeardownPc();voice.otherId=null;voice.otherSession=null;voiceStatus('⏳ מחכה שהחבר ידליק Voice Chat...')}
+  });
+  voice.unsubs.push(un);
+ }
+ function voiceStop(keepPanel){var wasOn=voice.on;voice.on=false;voice.muted=false;
+  voice.unsubs.forEach(function(u){try{u()}catch(e){}});voice.unsubs=[];
+  voiceTeardownPc();
+  if(voice.stream){voice.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});voice.stream=null}
+  voice.otherId=null;voice.otherSession=null;
+  if(wasOn){try{var vd=voiceDoc();vd.collection('candidates').get().then(function(snap){snap.forEach(function(d){d.ref.delete().catch(function(){})})}).catch(function(){});vd.delete().catch(function(){})}catch(e){}}
+  if(!keepPanel)voicePanelHide();voiceBtns();voiceStatus('כבוי');
+ }
+ window.addEventListener('beforeunload',function(){try{if(voice.on)voiceDoc().delete()}catch(e){}});
  if(isHost){showPartyUI()}else{
   window.__apexHidePartyCode();window.__apexGhostData=null;window.__apexPartyPlayers={};
   show('⏳ שלחתי בקשה להצטרף ל-Party <b dir="ltr">'+code+'</b><br>מחכה לאישור המארח...<br><button id="privCancel" class="btn-race px-3 py-1 bg-red-500 text-white font-black">ביטול בקשה 🚪</button>');
@@ -6512,7 +6611,7 @@ btn.style.display='none';document.getElementById('btnPartyCreate').onclick=funct
    if(pl[myId]){approved=true;showPartyUI()}
    else{
     if(reqs[myId])reqSeen=true;
-    else if(reqSeen||Date.now()-joinSentAt>10000){show('❌ הבקשה נדחתה על ידי המארח');window.__apexHidePartyCode();window.__apexGhostData=null;window.__apexPartyPlayers={};room=null;started=false;if(unsub)unsub();return}
+    else if(reqSeen||Date.now()-joinSentAt>10000){try{voiceStop()}catch(e){} show('❌ הבקשה נדחתה על ידי המארח');window.__apexHidePartyCode();window.__apexGhostData=null;window.__apexPartyPlayers={};room=null;started=false;if(unsub)unsub();return}
     window.__apexPartyPlayers={};window.__apexGhostData=null;return;
    }
   }
