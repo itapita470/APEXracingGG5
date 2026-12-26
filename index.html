@@ -8727,7 +8727,7 @@ function open(){
  overlay.innerHTML=
   '<div style="position:absolute;top:12px;right:12px;z-index:2;background:rgba(0,0,0,.62);color:#fff;padding:10px 14px;border-radius:14px;font-weight:900">עולם פתוח — עיר לכולם<div id="owOnline" style="font-size:13px;color:#7dd3fc;margin-top:3px">מתחבר...</div><div style="font-size:12px;color:#d4d4d8;margin-top:3px">WASD / חצים · R איפוס · ESC לובי</div></div>'+
   '<div id="owSpeed" style="position:absolute;bottom:16px;left:16px;z-index:2;background:rgba(0,0,0,.62);color:#e6ff00;padding:9px 14px;border-radius:14px;font-weight:900;font-size:20px">0 קמ״ש</div>'+
-  '<canvas id="owMini" width="150" height="150" style="position:absolute;top:12px;left:12px;z-index:2;border-radius:14px;border:2px solid rgba(255,255,255,.5)"></canvas>'+
+  '<canvas id="owMini" width="180" height="180" style="position:absolute;top:12px;left:12px;width:180px;height:180px;max-width:180px;max-height:180px;z-index:2;pointer-events:none;border-radius:14px;border:2px solid rgba(255,255,255,.5)"></canvas>'+
   '<button id="owExit" style="position:absolute;bottom:16px;right:16px;z-index:3;background:#ef4444;color:#fff;border:0;padding:13px 20px;border-radius:14px;font-weight:900;font-size:16px;cursor:pointer">חזרה ללובי</button>'+
   '<button id="owReset" style="position:absolute;bottom:76px;right:16px;z-index:3;background:#334155;color:#fff;border:0;padding:11px 18px;border-radius:14px;font-weight:900;cursor:pointer">איפוס רכב</button>'+
   '<div style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:3;display:flex;gap:8px">'+
@@ -8745,7 +8745,7 @@ function open(){
  renderer=new THREE.WebGLRenderer({antialias:quality()!=='low'});
  renderer.setSize(innerWidth,innerHeight);
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality()==='low'?0.7:quality()==='high'?2:1.25));
- overlay.insertBefore(renderer.domElement,overlay.firstChild);
+ renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:0';overlay.insertBefore(renderer.domElement,overlay.firstChild);
  people=[];traffic=[];buildings=[];ramps=[];remotes={};resetCar();
  buildCity();
  camera.position.set(me.x,7,me.z+14);
