@@ -8,7 +8,7 @@
 <button id="start" style="background:#facc15">התחל קרב</button>
 <div style="font-size:13px;opacity:.85">שחקן 1: A/D תנועה, W קפיצה, F אגרוף, G בעיטה, S חסימה<br>שחקן 2: חצים, 1 אגרוף, 2 בעיטה, חץ למטה חסימה</div></div>
 <div class="hud" id="hud"><div class="bar"><b id="n1"></b><div class="hp" id="hp1"></div></div><div class="bar"><b id="n2"></b><div class="hp" id="hp2"></div></div></div>
-<div class="ctl" id="ctl"><div><button data-k="left">⬅</button><button data-k="right">➡</button><button data-k="jump">⬆</button></div><div><button data-k="punch">👊</button><button data-k="kick">🦵</button><button data-k="block">🛡</button></div></div>
+<div id="pause" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#000a;z-index:9"><h2>השהייה</h2><button id="resumeBtn">המשך קרב</button><button id="lobbyBtn">חזרה ללובי</button></div><div class="ctl" id="ctl"><div><button data-k="left">⬅</button><button data-k="right">➡</button><button data-k="jump">⬆</button></div><div><button data-k="punch">👊</button><button data-k="kick">🦵</button><button data-k="block">🛡</button></div></div>
 <script>
 let AC;function pop(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();let o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(620,AC.currentTime);o.frequency.exponentialRampToValueAtTime(180,AC.currentTime+.09);g.gain.setValueAtTime(.18,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.1);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.1)}catch(e){}}
 document.addEventListener('click',e=>{if(e.target.closest('button,.card,select'))pop()});
@@ -23,17 +23,17 @@ const MINISTERS=[
 let chosen=0;
 const cards=document.getElementById('cards');
 MINISTERS.forEach((m,i)=>{let d=document.createElement('div');d.className='card'+(i==0?' on':'');d.innerHTML=`<img src="${m.photo}" style="width:100%;height:130px;object-fit:cover;border-radius:12px" onerror="this.outerHTML='<div class=face>'+m.emoji+'</div>'"><b>${m.name}</b><br>כוח ${m.power} • מהירות ${m.speed}`;d.onclick=()=>{chosen=i;document.querySelectorAll('.card').forEach(c=>c.classList.remove('on'));d.classList.add('on')};cards.appendChild(d)});
-MINISTERS.forEach(m=>{m.img=new Image();m.img.crossOrigin='anonymous';m.img.src=m.photo});let fighters=[],keys={},started=false,cv=document.getElementById('cv'),ctx=cv.getContext('2d'),t=0,crowd=[];
+MINISTERS.forEach(m=>{m.img=new Image();m.img.crossOrigin='anonymous';m.img.src=m.photo});let paused=false;let fighters=[],keys={},started=false,cv=document.getElementById('cv'),ctx=cv.getContext('2d'),t=0,crowd=[];
 for(let i=0;i<70;i++)crowd.push({x:Math.random(),y:Math.random(),c:'hsl('+(Math.random()*360)+',80%,60%)',ph:Math.random()*6});
 function makeFighter(m,x,flip){return{m,x,flip,hp:100,vy:0,y:0,atk:0,atkType:'',block:false,cool:0}}
-function attack(f,opp,type){if(f.cool>0||f.atk>0)return;f.atk=16;f.atkType=type;f.cool=type=='kick'?34:24;setTimeout(()=>{if(Math.abs(f.x-opp.x)<110&&opp.hp>0){let d=(type=='kick'?11:7)+f.m.power*.55;if(opp.block)d*=.25;opp.hp=Math.max(0,opp.hp-d);opp.x+=f.flip?-22:22;updateHud();if(opp.hp<=0)setTimeout(()=>alert(f.m.name+' ניצח!'),300)}},150)}
+function attack(f,opp,type){if(f.cool>0||f.atk>0)return;f.atk=16;f.atkType=type;f.cool=type=='kick'?34:24;setTimeout(()=>{if(Math.abs(f.x-opp.x)<110&&opp.hp>0){let d=(type=='kick'?11:7)+f.m.power*.55;if(opp.block)d*=.25;opp.hp=Math.max(0,opp.hp-d);opp.x+=f.flip?-22:22;updateHud();if(opp.hp<=0){opp.dead=true;setTimeout(()=>{alert(f.m.name+' ניצח!');location.reload()},2200)}}},150)}
 function updateHud(){hp1.style.width=fighters[0].hp+'%';hp2.style.width=fighters[1].hp+'%'}
-addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key=='Escape'&&started){paused=!paused;document.getElementById('pause').style.display=paused?'flex':'none'}});document.getElementById('resumeBtn').onclick=()=>{paused=false;document.getElementById('pause').style.display='none'};document.getElementById('lobbyBtn').onclick=()=>location.reload();addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('.ctl button').forEach(b=>{b.ontouchstart=b.onmousedown=e=>{e.preventDefault();keys['touch_'+b.dataset.k]=true};b.ontouchend=b.onmouseup=()=>keys['touch_'+b.dataset.k]=false});
 document.getElementById('start').onclick=()=>{document.getElementById('lobby').style.display='none';hud.style.display='flex';ctl.style.display='flex';cv.style.display='block';cv.width=innerWidth;cv.height=innerHeight;let o=(chosen+1)%MINISTERS.length;fighters=[makeFighter(MINISTERS[chosen],cv.width*.3,false),makeFighter(MINISTERS[o],cv.width*.7,true)];n1.textContent=fighters[0].m.name;n2.textContent=fighters[1].m.name;updateHud();started=true;animate()};
 function drawFighter(f){
  let ground=cv.height*.78,x=f.x,y=ground-f.y,dir=f.flip?-1:1,bob=Math.abs(Math.sin(t*6))*-6;
- ctx.save();ctx.translate(x,y+bob);ctx.scale(dir,1);
+ ctx.save();ctx.translate(x,y+bob);if(f.dead){ctx.translate(0,-18);ctx.rotate(dir*1.45)}ctx.scale(dir,1);
  // legs
  ctx.strokeStyle='#111827';ctx.lineWidth=20;ctx.lineCap='round';
  let kick=f.atk>0&&f.atkType=='kick'?Math.sin((16-f.atk)/16*Math.PI):0;
@@ -61,7 +61,7 @@ function drawFighter(f){
  ctx.fillStyle='#111';ctx.beginPath();ctx.arc(14,-242,3.5,0,7);ctx.fill();
  ctx.restore();
 }
-function animate(){requestAnimationFrame(animate);t+=.03;let W=cv.width,H=cv.height;
+function animate(){requestAnimationFrame(animate);if(paused)return;t+=.03;let W=cv.width,H=cv.height;
  let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,['#1e3a8a','#111827','#7c2d12'][+arena.value]);g.addColorStop(1,'#0b1026');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
  crowd.forEach(c=>{ctx.fillStyle=c.c;ctx.beginPath();ctx.arc(c.x*W,H*.18+c.y*H*.28+Math.sin(t*5+c.ph)*4,13,0,7);ctx.fill()});
  ctx.fillStyle='#93c5fd';ctx.fillRect(W*.06,H*.78,W*.88,H*.16);
