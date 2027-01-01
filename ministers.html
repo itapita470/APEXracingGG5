@@ -40,12 +40,12 @@ function makeFighter(m,x,flip){
  [armL,armR].forEach(a=>{let fist=new THREE.Mesh(new THREE.SphereGeometry(.17,16,12),skin);fist.position.y=-.9;a.add(fist)});
  let legL=limb(0x111827,.3,1.05),legR=limb(0x111827,.3,1.05);legL.position.set(-.24,1.05,0);legR.position.set(.24,1.05,0);root.add(legL,legR);
  [legL,legR].forEach(l=>{let shoe=new THREE.Mesh(new THREE.BoxGeometry(.3,.14,.55),new THREE.MeshStandardMaterial({color:0x000000}));shoe.position.set(0,-1.05,.12);l.add(shoe)});
- root.rotation.y=flip?-0.35:0.35;scene.add(root);
+ root.rotation.y=flip?-0.35:0.35;root.scale.set(1.35,1.35,1.35);scene.add(root);
  return {m,root,armL,armR,legL,legR,head,hp:100,x,vy:0,atk:0,atkType:'',block:false,flip,cool:0};
 }
 function buildArena(type){
  scene=new THREE.Scene();scene.background=new THREE.Color([0x1e3a8a,0x111827,0x7c2d12][type]);
- camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);camera.position.set(0,3.0,9);camera.lookAt(0,1.5,0);
+ camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);camera.position.set(0,2.6,12);camera.lookAt(0,1.4,0);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.domElement.style.cssText='position:fixed;inset:0;z-index:1';document.body.appendChild(renderer.domElement);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
  scene.add(new THREE.HemisphereLight(0xffffff,0x334455,1.15));
  let spot=new THREE.SpotLight(0xffffff,1.6);spot.position.set(0,9,4);scene.add(spot);
