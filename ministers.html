@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>קרב השרים</title><canvas id="cv" style="position:fixed;inset:0;width:100%;height:100%;display:none"></canvas>
+<title>קרב השרים</title>
 <style>body{margin:0;font-family:Arial;background:#0b1026;color:#fff;overflow:hidden}button{transition:transform .12s,filter .12s;cursor:pointer;border:0;border-radius:14px;padding:12px 18px;font-weight:900;font-size:17px}.sel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 20%,#334,#0b1026);z-index:5;padding:16px;box-sizing:border-box}.cards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:900px}.card{transition:transform .15s,border-color .15s;background:#1c2450;border:3px solid transparent;border-radius:18px;padding:14px;width:150px;text-align:center;cursor:pointer}.card.on{border-color:#facc15;background:#2b3470}.face{font-size:52px}.hud{position:fixed;top:10px;left:10px;right:10px;display:none;justify-content:space-between;z-index:4;gap:10px}.bar{flex:1;background:#0008;border-radius:12px;padding:8px}.hp{height:18px;background:#22c55e;border-radius:9px;transition:.2s}.ctl{position:fixed;bottom:12px;left:0;right:0;display:none;justify-content:space-between;padding:0 14px;z-index:4}.ctl button{margin:3px;background:#ffffffdd}button:hover,.card:hover{transform:translateY(-3px) scale(1.03);filter:brightness(1.15)}button:active,.card:active{transform:scale(.94)}.sel{background:radial-gradient(circle at 50% 0%,#7c3aed55,transparent 45%),linear-gradient(160deg,#111827,#1e1b4b 55%,#7f1d1d)}h1{font-size:52px;margin:0;text-shadow:0 4px 24px #facc1588;letter-spacing:1px}select{padding:10px;border-radius:12px;font-weight:800}@media(max-width:700px){h1{font-size:34px}.card{width:42vw;padding:10px}.face{font-size:36px}.ctl button{padding:16px 18px;font-size:20px}.sel{justify-content:flex-start;overflow-y:auto;padding-top:24px}}</style></head>
-<body>
+<body><canvas id="cv" width="900" height="600" style="position:fixed;inset:0;width:100%;height:100%;display:none;z-index:1"></canvas>
 <div class="sel" id="lobby"><h1>קרב השרים</h1><div>בחר שר:</div><div class="cards" id="cards"></div>
 <div>זירה: <select id="arena"><option value="0">זירת הכנסת</option><option value="1">זירת טיקטוק</option><option value="2">זירת ירושלים</option></select>
 מצב: <select id="mode"><option value="bot">מול בוט</option><option value="2p">2 שחקנים</option></select></div>
@@ -14,16 +14,16 @@ let AC;function pop(){try{AC=AC||new(window.AudioContext||window.webkitAudioCont
 document.addEventListener('click',e=>{if(e.target.closest('button,.card,select'))pop()});
 
 const MINISTERS=[
-{name:'ביבי נתניהו',emoji:'🧑‍🦳',skin:0xe8b08a,hair:0xcccccc,suit:0x1f2937,tie:0x2563eb,kippa:false,glasses:false,power:9,speed:5},
-{name:'איתמר בן גביר',emoji:'🧔',skin:0xd99a6c,hair:0x222222,suit:0x111827,tie:0xdc2626,kippa:true,glasses:true,power:10,speed:4},
-{name:'אחמד טיבי',emoji:'👨‍🦲',skin:0xc98a5e,hair:0x888888,suit:0x1e3a5f,tie:0x111111,kippa:false,glasses:true,power:8,speed:5},
-{name:'טלי גוטליב',emoji:'👩',skin:0xf0c0a0,hair:0x5b3416,suit:0x581c87,tie:0xfacc15,kippa:false,glasses:false,power:8,speed:7,female:true},
-{name:'בצלאל סמוטריץ׳',emoji:'🧔‍♂️',skin:0xe8b08a,hair:0x3b2314,suit:0x14532d,tie:0x16a34a,kippa:true,glasses:false,power:7,speed:6},
-{name:'יאיר לפיד',emoji:'🧑',skin:0xe8b08a,hair:0x777777,suit:0x0f172a,tie:0x38bdf8,kippa:false,glasses:false,power:7,speed:7}];
+{name:'ביבי נתניהו',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Benjamin%20Netanyahu%2C%20February%202023%20(3x4%20cropped).jpg?width=400',emoji:'🧑‍🦳',skin:0xe8b08a,hair:0xcccccc,suit:0x1f2937,tie:0x2563eb,kippa:false,glasses:false,power:9,speed:5},
+{name:'איתמר בן גביר',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Itamar%20Ben%20Gvir%202021.jpg?width=400',emoji:'🧔',skin:0xd99a6c,hair:0x222222,suit:0x111827,tie:0xdc2626,kippa:true,glasses:true,power:10,speed:4},
+{name:'אחמד טיבי',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Ahmad%20Tibi%202021.jpg?width=400',emoji:'👨‍🦲',skin:0xc98a5e,hair:0x888888,suit:0x1e3a5f,tie:0x111111,kippa:false,glasses:true,power:8,speed:5},
+{name:'טלי גוטליב',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Tally%20Gotliv%202023.jpg?width=400',emoji:'👩',skin:0xf0c0a0,hair:0x5b3416,suit:0x581c87,tie:0xfacc15,kippa:false,glasses:false,power:8,speed:7,female:true},
+{name:'בצלאל סמוטריץ׳',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Bezalel%20Smotrich%202023.jpg?width=400',emoji:'🧔‍♂️',skin:0xe8b08a,hair:0x3b2314,suit:0x14532d,tie:0x16a34a,kippa:true,glasses:false,power:7,speed:6},
+{name:'יאיר לפיד',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Yair%20Lapid%202022.jpg?width=400',emoji:'🧑',skin:0xe8b08a,hair:0x777777,suit:0x0f172a,tie:0x38bdf8,kippa:false,glasses:false,power:7,speed:7}];
 let chosen=0;
 const cards=document.getElementById('cards');
-MINISTERS.forEach((m,i)=>{let d=document.createElement('div');d.className='card'+(i==0?' on':'');d.innerHTML=`<div class="face">${m.emoji}</div><b>${m.name}</b><br>כוח ${m.power} • מהירות ${m.speed}`;d.onclick=()=>{chosen=i;document.querySelectorAll('.card').forEach(c=>c.classList.remove('on'));d.classList.add('on')};cards.appendChild(d)});
-let fighters=[],keys={},started=false,cv=document.getElementById('cv'),ctx=cv.getContext('2d'),t=0,crowd=[];
+MINISTERS.forEach((m,i)=>{let d=document.createElement('div');d.className='card'+(i==0?' on':'');d.innerHTML=`<img src="${m.photo}" style="width:100%;height:130px;object-fit:cover;border-radius:12px" onerror="this.outerHTML='<div class=face>'+m.emoji+'</div>'"><b>${m.name}</b><br>כוח ${m.power} • מהירות ${m.speed}`;d.onclick=()=>{chosen=i;document.querySelectorAll('.card').forEach(c=>c.classList.remove('on'));d.classList.add('on')};cards.appendChild(d)});
+MINISTERS.forEach(m=>{m.img=new Image();m.img.crossOrigin='anonymous';m.img.src=m.photo});let fighters=[],keys={},started=false,cv=document.getElementById('cv'),ctx=cv.getContext('2d'),t=0,crowd=[];
 for(let i=0;i<70;i++)crowd.push({x:Math.random(),y:Math.random(),c:'hsl('+(Math.random()*360)+',80%,60%)',ph:Math.random()*6});
 function makeFighter(m,x,flip){return{m,x,flip,hp:100,vy:0,y:0,atk:0,atkType:'',block:false,cool:0}}
 function attack(f,opp,type){if(f.cool>0||f.atk>0)return;f.atk=16;f.atkType=type;f.cool=type=='kick'?34:24;setTimeout(()=>{if(Math.abs(f.x-opp.x)<110&&opp.hp>0){let d=(type=='kick'?11:7)+f.m.power*.55;if(opp.block)d*=.25;opp.hp=Math.max(0,opp.hp-d);opp.x+=f.flip?-22:22;updateHud();if(opp.hp<=0)setTimeout(()=>alert(f.m.name+' ניצח!'),300)}},150)}
@@ -52,7 +52,7 @@ function drawFighter(f){
  ctx.beginPath();ctx.arc(f.block?24:-64,-126,15,0,7);ctx.fill();
  ctx.beginPath();ctx.arc(66+punch*84,-152-punch*18,16,0,7);ctx.fill();
  // head
- ctx.beginPath();ctx.arc(0,-242,38,0,7);ctx.fill();
+ ctx.beginPath();ctx.arc(0,-242,38,0,7);ctx.fill();if(f.m.img&&f.m.img.complete&&f.m.img.naturalWidth){ctx.save();ctx.beginPath();ctx.arc(0,-242,38,0,7);ctx.clip();ctx.drawImage(f.m.img,-38,-290,76,96);ctx.restore()}
  ctx.fillStyle='#'+f.m.hair.toString(16).padStart(6,'0');
  ctx.beginPath();ctx.arc(0,-256,39,Math.PI,0);ctx.fill();
  if(f.m.female)ctx.fillRect(-42,-270,20,105);
