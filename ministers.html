@@ -15,11 +15,11 @@ document.addEventListener('click',e=>{if(e.target.closest('button,.card,select')
 
 const MINISTERS=[
 {name:'ביבי נתניהו',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Benjamin%20Netanyahu%2C%20February%202023%20(3x4%20cropped).jpg?width=400',emoji:'🧑‍🦳',skin:0xe8b08a,hair:0xcccccc,suit:0x1f2937,tie:0x2563eb,kippa:false,glasses:false,power:9,speed:5},
-{name:'איתמר בן גביר',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Itamar%20Ben%20Gvir%202021.jpg?width=400',emoji:'🧔',skin:0xd99a6c,hair:0x222222,suit:0x111827,tie:0xdc2626,kippa:true,glasses:true,power:10,speed:4},
-{name:'אחמד טיבי',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Ahmad%20Tibi%202021.jpg?width=400',emoji:'👨‍🦲',skin:0xc98a5e,hair:0x888888,suit:0x1e3a5f,tie:0x111111,kippa:false,glasses:true,power:8,speed:5},
-{name:'טלי גוטליב',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Tally%20Gotliv%202023.jpg?width=400',emoji:'👩',skin:0xf0c0a0,hair:0x5b3416,suit:0x581c87,tie:0xfacc15,kippa:false,glasses:false,power:8,speed:7,female:true},
-{name:'בצלאל סמוטריץ׳',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Bezalel%20Smotrich%202023.jpg?width=400',emoji:'🧔‍♂️',skin:0xe8b08a,hair:0x3b2314,suit:0x14532d,tie:0x16a34a,kippa:true,glasses:false,power:7,speed:6},
-{name:'יאיר לפיד',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Yair%20Lapid%202022.jpg?width=400',emoji:'🧑',skin:0xe8b08a,hair:0x777777,suit:0x0f172a,tie:0x38bdf8,kippa:false,glasses:false,power:7,speed:7}];
+{name:'איתמר בן גביר',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Itamar%20Ben%20Gvir%203%20(cropped).jpg?width=400',emoji:'🧔',skin:0xd99a6c,hair:0x222222,suit:0x111827,tie:0xdc2626,kippa:true,glasses:true,power:10,speed:4},
+{name:'אחמד טיבי',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Ahmad%20Tibi%203.jpg?width=400',emoji:'👨‍🦲',skin:0xc98a5e,hair:0x888888,suit:0x1e3a5f,tie:0x111111,kippa:false,glasses:true,power:8,speed:5},
+{name:'טלי גוטליב',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Tali%20Gottlieb%20(cropped).jpg?width=400',emoji:'👩',skin:0xf0c0a0,hair:0x5b3416,suit:0x581c87,tie:0xfacc15,kippa:false,glasses:false,power:8,speed:7,female:true},
+{name:'בצלאל סמוטריץ׳',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Bezalel%20Smotrich%20(ISH%207920).jpg?width=400',emoji:'🧔‍♂️',skin:0xe8b08a,hair:0x3b2314,suit:0x14532d,tie:0x16a34a,kippa:true,glasses:false,power:7,speed:6},
+{name:'יאיר לפיד',photo:'https://commons.wikimedia.org/wiki/Special:FilePath/Yair%20Lapid%20(D1237-011).jpg?width=400',emoji:'🧑',skin:0xe8b08a,hair:0x777777,suit:0x0f172a,tie:0x38bdf8,kippa:false,glasses:false,power:7,speed:7}];
 let chosen=0;
 const cards=document.getElementById('cards');
 MINISTERS.forEach((m,i)=>{let d=document.createElement('div');d.className='card'+(i==0?' on':'');d.innerHTML=`<img src="${m.photo}" style="width:100%;height:130px;object-fit:cover;border-radius:12px" onerror="this.outerHTML='<div class=face>'+m.emoji+'</div>'"><b>${m.name}</b><br>כוח ${m.power} • מהירות ${m.speed}`;d.onclick=()=>{chosen=i;document.querySelectorAll('.card').forEach(c=>c.classList.remove('on'));d.classList.add('on')};cards.appendChild(d)});
