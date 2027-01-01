@@ -1213,6 +1213,7 @@
           try { db = firebase.firestore(); window.__apexDb=db; window.__apexAuth=auth; window.__apexFirebaseConfig=FIREBASE_CONFIG; } catch (e) { db = null; }
           auth.languageCode = 'he';
           auth.onAuthStateChanged(async user => {
+            if(user&&user.isAnonymous){authStateResolve(null);return;}
             currentUser = user;
             authStateResolve(user);
             if (user) {
