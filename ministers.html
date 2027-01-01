@@ -45,8 +45,8 @@ function makeFighter(m,x,flip){
 }
 function buildArena(type){
  scene=new THREE.Scene();scene.background=new THREE.Color([0x1e3a8a,0x111827,0x7c2d12][type]);
- camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);camera.position.set(0,3.2,10);camera.lookAt(0,1.5,0);
- renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.body.appendChild(renderer.domElement);
+ camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,100);camera.position.set(0,3.0,9);camera.lookAt(0,1.5,0);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.domElement.style.cssText='position:fixed;inset:0;z-index:1';document.body.appendChild(renderer.domElement);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
  scene.add(new THREE.HemisphereLight(0xffffff,0x334455,1.15));
  let spot=new THREE.SpotLight(0xffffff,1.6);spot.position.set(0,9,4);scene.add(spot);
  let floor=new THREE.Mesh(new THREE.BoxGeometry(11,.25,6),new THREE.MeshStandardMaterial({color:[0x93c5fd,0x334155,0xd6b48a][type]}));floor.position.y=-.13;scene.add(floor);
